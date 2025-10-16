@@ -1,6 +1,22 @@
+# backend/app/models/__init__.py
+from .base import Base, BaseModel
 from .user import User
-from .document import Document
-from .analysis import Analysis, SimilarityMatch
+from .document import Document, DocumentStatus, DocumentType
+from .analysis import Analysis, AnalysisStatus, AnalysisType
+from .similarity_match import SimilarityMatch, MatchType
 from .corpus import CorpusDocument
 
-__all__ = ['User', 'Document', 'Analysis', 'SimilarityMatch', 'CorpusDocument']
+__all__ = [
+    'Base',
+    'BaseModel',
+    'User',
+    'Document',
+    'DocumentStatus',
+    'DocumentType',
+    'Analysis',
+    'AnalysisStatus',
+    'AnalysisType',
+    'SimilarityMatch',
+    'MatchType',
+    'CorpusDocument'
+]
