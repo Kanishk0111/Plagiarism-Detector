@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Float, ForeignKey, JSON, Text, Boolean, Index
+from sqlalchemy import Column, String, Integer, Float, ForeignKey, JSON, Text, Boolean, Index, Enum
 from sqlalchemy.orm import relationship
 import enum
 from .base import BaseModel

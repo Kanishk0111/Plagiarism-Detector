@@ -14,7 +14,8 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Add CORS middleware
+# Add psql -U $(whoami)
+RS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
@@ -51,48 +52,40 @@ async def root():
 @app.get("/health")
 async def health_check():
     return {"status": "healthy"}'''
-    from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 import time
 import logging
-import os
 from contextlib import asynccontextmanager
 
-# Import local modules
-from config.settings import settings
-from config.database import create_tables
-from app.api.routes import auth, documents, analysis
+from app.api.v1.api import api_router
+from app.core.config import settings
+from app.database import init_db
 
-# ============================================
-# LOGGING CONFIGURATION
-# ============================================
+# Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# ============================================
-# LIFESPAN EVENTS (STARTUP / SHUTDOWN)
-# ============================================
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Startup and shutdown logic."""
-    logger.info("🚀 Starting up application...")
-    create_tables()
-    logger.info("✅ Database initialized successfully.")
+    """Lifespan events for startup and shutdown"""
+    # Startup
+    logger.info("Starting up application...")
+    init_db()
+    logger.info("Database initialized successfully")
     yield
-    logger.info("🛑 Shutting down application...")
+    # Shutdown
+    logger.info("Shutting down application...")
 
-# ============================================
-# FASTAPI APPLICATION CONFIGURATION
-# ============================================
+# Create FastAPI application
 app = FastAPI(
-    title="Plagiarism Detection System",
-    description="Advanced plagiarism detection with similarity analysis",
+    title=settings.PROJECT_NAME,
+    description="Advanced Plagiarism Detection System API",
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -100,11 +93,11 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# ============================================
+# ===============================
 # MIDDLEWARE CONFIGURATION
-# ============================================
+# ===============================
 
-# Allow frontend communication
+# CORS Middleware - Allow frontend to access API
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
@@ -113,42 +106,53 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Compress large responses
+# GZip Middleware - Compress responses
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-# Enforce trusted hosts in production
+# Trusted Host Middleware - Security
 if settings.ENVIRONMENT == "production":
     app.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=settings.ALLOWED_HOSTS
     )
 
-# Log all incoming requests
+# Custom Request Logging Middleware
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
-    """Log request and measure response time."""
+    """Log all incoming requests"""
     start_time = time.time()
-    logger.info(f"➡️ Request: {request.method} {request.url.path}")
+    
+    # Log request
+    logger.info(f"Request: {request.method} {request.url.path}")
+    
+    # Process request
     response = await call_next(request)
+    
+    # Calculate processing time
     process_time = time.time() - start_time
-    response.headers["X-Process-Time"] = f"{process_time:.4f}s"
-    logger.info(f"⬅️ Response: {response.status_code} ({process_time:.4f}s)")
+    response.headers["X-Process-Time"] = str(process_time)
+    
+    # Log response
+    logger.info(f"Response: {response.status_code} - {process_time:.4f}s")
+    
     return response
 
-# ============================================
-# STATIC FILES (UPLOADS)
-# ============================================
-os.makedirs(settings.UPLOAD_DIRECTORY, exist_ok=True)
-os.makedirs(settings.CORPUS_DIRECTORY, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIRECTORY), name="uploads")
+# Rate Limiting Middleware (Simple version)
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    """Simple rate limiting middleware"""
+    # In production, use Redis-based rate limiting
+    # For now, just pass through
+    response = await call_next(request)
+    return response
 
-# ============================================
+# ===============================
 # EXCEPTION HANDLERS
-# ============================================
+# ===============================
 
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-    """Handle HTTP exceptions with JSON response."""
+    """Handle HTTP exceptions"""
     return JSONResponse(
         status_code=exc.status_code,
         content={
@@ -160,7 +164,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """Handle validation errors."""
+    """Handle validation errors"""
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={
@@ -172,7 +176,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 @app.exception_handler(Exception)
 async def general_exception_handler(request: Request, exc: Exception):
-    """Catch-all for unexpected errors."""
+    """Handle all other exceptions"""
     logger.error(f"Unhandled exception: {exc}", exc_info=True)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -182,30 +186,29 @@ async def general_exception_handler(request: Request, exc: Exception):
         }
     )
 
-# ============================================
-# ROUTERS (API MODULES)
-# ============================================
-app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])
-app.include_router(documents.router, prefix="/api/v1/documents", tags=["Documents"])
-app.include_router(analysis.router, prefix="/api/v1/analysis", tags=["Analysis"])
+# ===============================
+# ROUTES
+# ===============================
 
-# ============================================
-# BASIC ENDPOINTS
-# ============================================
+# Include API router
+app.include_router(api_router, prefix=settings.API_V1_STR)
+
+# Health check endpoint
 @app.get("/health", tags=["Health"])
 async def health_check():
-    """Health check endpoint."""
+    """Health check endpoint"""
     return {
         "status": "healthy",
         "version": "1.0.0",
         "service": "Plagiarism Detection API"
     }
 
+# Root endpoint
 @app.get("/", tags=["Root"])
 async def root():
-    """Root welcome endpoint."""
+    """Root endpoint"""
     return {
-        "message": "Welcome to the Plagiarism Detection API",
+        "message": "Welcome to Plagiarism Detection API",
         "docs": "/docs",
         "health": "/health"
     }

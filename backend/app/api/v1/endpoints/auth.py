@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Form
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from datetime import timedelta
 from typing import Optional
-
+from pydantic import EmailStr
 from app.database import get_db
 from app.crud import user_crud
 from app.core.config import settings
@@ -236,8 +236,8 @@ async def logout(
 
 @router.post("/change-password")
 async def change_password(
-    old_password: str,
-    new_password: str,
+    old_password: str = Form(...),
+    new_password: str = Form(...),
     current_user = Depends(get_current_active_user),
     db: Session = Depends(get_db)
 ):
@@ -308,7 +308,7 @@ async def verify_email(
 
 @router.post("/password-reset-request")
 async def password_reset_request(
-    email: EmailStr,
+    email: EmailStr = Form(...),
     db: Session = Depends(get_db)
 ):
     """
@@ -341,8 +341,8 @@ async def password_reset_request(
 
 @router.post("/password-reset")
 async def password_reset(
-    token: str,
-    new_password: str,
+    token: str = Form(...),
+    new_password: str = Form(...),
     db: Session = Depends(get_db)
 ):
     """

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Float, ForeignKey, JSON, Text, Boolean, Index
+from sqlalchemy import Column, String, Integer, Float, ForeignKey, JSON, Text, Boolean, Index, Enum
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import enum
@@ -63,7 +63,7 @@ class Analysis(BaseModel):
     # Detailed results
     similarity_distribution = Column(JSON)  # Distribution of similarity scores
     top_matches = Column(JSON)  # Top 10 matches summary
-    metadata = Column(JSON)  # Additional analysis parameters and results
+    meta_data = Column(JSON)  # Additional analysis parameters and results
     
     # Performance metrics
     processing_time = Column(Float)  # Time taken in seconds
