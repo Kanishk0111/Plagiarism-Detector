@@ -1,0 +1,46 @@
+.App {
+  text-align: center;
+}
+
+.App-header {
+  padding: 20px;
+  color: white;
+}
+
+.file-drop-zone {
+  border: 2px dashed #cbd5e0;
+  border-radius: 8px;
+  padding: 40px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.file-drop-zone:hover {
+  border-color: #667eea;
+  background-color: #f7fafc;
+}
+
+.file-drop-zone.active {
+  border-color: #667eea;
+  background-color: #edf2f7;
+}
+
+.similarity-bar {
+  height: 20px;
+  border-radius: 10px;
+  transition: width 0.5s ease;
+}
+
+.loading-spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
