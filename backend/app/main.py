@@ -61,8 +61,9 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 import time
 import logging
+import traceback
+import json
 from contextlib import asynccontextmanager
-
 from app.api.v1.api import api_router
 from app.core.config import settings
 from app.database import init_db
@@ -162,18 +163,53 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
         }
     )
 
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """Handle validation errors"""
+    """Handle validation errors safely (avoid ValueError / FormData serialization issues)"""
+
+    # Convert all unserializable values (ValueError, FormData, etc.) to strings
+    def make_json_safe(obj):
+        try:
+            json.dumps(obj)
+            return obj
+        except (TypeError, ValueError):
+            return str(obj)
+
+    safe_errors = []
+    for err in exc.errors():
+        safe_err = {k: make_json_safe(v) for k, v in err.items()}
+        safe_errors.append(safe_err)
+
+    safe_body = make_json_safe(getattr(exc, "body", None))
+
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={
-            "detail": exc.errors(),
-            "body": exc.body,
-            "message": "Validation error"
-        }
+            "detail": safe_errors,
+            "body": safe_body,
+            "message": "Validation error",
+            "path": str(request.url)
+        },
     )
 
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Handle all uncaught exceptions"""
+    # Log the full traceback for debugging
+    logger.error(f"❌ Unhandled exception: {exc}", exc_info=True)
+    print("❌ Unhandled Exception:", repr(exc))
+    traceback.print_exc()
+
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "detail": "Internal server error",
+            "message": str(exc),  # shows real message (safe for dev)
+            "path": str(request.url)
+        }
+    )
+'''
 @app.exception_handler(Exception)
 async def general_exception_handler(request: Request, exc: Exception):
     """Handle all other exceptions"""
@@ -185,6 +221,18 @@ async def general_exception_handler(request: Request, exc: Exception):
             "message": str(exc) if settings.ENVIRONMENT == "development" else "An error occurred"
         }
     )
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": "Internal server error",
+            "message": str(exc),
+            "path": str(request.url)
+        }
+    )'''
+
+
 
 # ===============================
 # ROUTES

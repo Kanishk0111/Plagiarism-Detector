@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from datetime import timedelta
 from app.models.user import UserCreate, UserResponse, Token
-from app.utils.security import (
+from app.core.security import (
     verify_password, 
     get_password_hash, 
     create_access_token,

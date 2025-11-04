@@ -321,7 +321,7 @@ async def upload_document(
     description: str = None,
     db: Session = Depends(get_db)
 ):
-    """Upload a new document"""
+    # Upload a new document
     # Validate file type
     file_extension = file.filename.split(".")[-1].lower()
     if file_extension not in ["txt", "docx", "pdf"]:
@@ -363,7 +363,7 @@ async def get_documents(
     limit: int = 100,
     db: Session = Depends(get_db)
 ):
-    """Get all documents for current user"""
+    #Get all documents for current user
     documents = document_crud.get_by_user(db, user_id, skip, limit)
     return [
         {
@@ -380,7 +380,7 @@ async def get_documents(
 
 @router.get("/{document_id}")
 async def get_document(document_id: int, db: Session = Depends(get_db)):
-    """Get document by ID"""
+    #Get document by ID
     document = document_crud.get(db, document_id)
     if not document:
         raise HTTPException(
@@ -401,7 +401,7 @@ async def get_document(document_id: int, db: Session = Depends(get_db)):
 
 @router.delete("/{document_id}")
 async def delete_document(document_id: int, db: Session = Depends(get_db)):
-    """Delete document"""
+    #Delete document
     document = document_crud.soft_delete(db, document_id)
     if not document:
         raise HTTPException(

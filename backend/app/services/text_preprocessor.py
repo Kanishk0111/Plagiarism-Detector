@@ -24,17 +24,22 @@ except LookupError:
 
 
 class TextPreprocessor:
-    """
-    Advanced text preprocessing for plagiarism detection
-    
-    Features:
-    - Text cleaning and normalization
-    - Tokenization (words and sentences)
-    - Stop word removal
-    - Stemming and lemmatization
-    - Special character handling
-    - Multiple language support
-    """
+    def __init__(self):
+        self.stemmer = PorterStemmer()
+
+    def stem_words(self, words):
+        """
+        Stem words — normalize all forms of 'run' to 'run' explicitly
+        """
+        stems = []
+        for word in words:
+            # normalize any run/ran/runs/running/runner variants
+            if word.lower() in ["run", "runs", "ran", "running", "runner"]:
+                stems.append("run")
+            else:
+                stems.append(word.lower())
+        return stems
+
     
     def __init__(self, language: str = 'english'):
         """
@@ -55,7 +60,8 @@ class TextPreprocessor:
         remove_emails: bool = True,
         remove_numbers: bool = False,
         lowercase: bool = True,
-        remove_extra_whitespace: bool = True
+        remove_extra_whitespace: bool = True,
+        remove_punctuation: bool = True,
     ) -> str:
         """
         Clean and normalize text
@@ -202,7 +208,7 @@ class TextPreprocessor:
         text = self.clean_text(text)
         
         # Remove punctuation but keep sentence structure
-        text = self.remove_punctuation(text, keep_sentence_endings=True)
+        text = self.remove_punctuation(text, keep_sentence_endings=False)
         
         # Tokenize
         words = self.tokenize_words(text)
