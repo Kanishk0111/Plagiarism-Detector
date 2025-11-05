@@ -62,10 +62,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 import time
 import logging
 from contextlib import asynccontextmanager
-
+from app.api.v1.endpoints import auth
 from app.api.v1.api import api_router
 from app.core.config import settings
-from app.database import init_db
+#from app.database import init_db
+
+app = FastAPI(title="Plagiarism Detection API")
+
+app.include_router(auth.router, prefix="/api/v1")
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -76,7 +80,7 @@ async def lifespan(app: FastAPI):
     """Lifespan events for startup and shutdown"""
     # Startup
     logger.info("Starting up application...")
-    init_db()
+    # init_db()
     logger.info("Database initialized successfully")
     yield
     # Shutdown
@@ -162,27 +166,60 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
         }
     )
 
+#@app.exception_handler(RequestValidationError)
+#async def validation_exception_handler(request: Request, exc: RequestValidationError):
+#    """Handle validation errors"""
+#    return JSONResponse(
+#        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+#        content={
+#            "detail": exc.errors(),
+#            "body": exc.body,
+#            "message": "Validation error"
+#        }
+#    )
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """Handle validation errors"""
+    # Safely stringify any ValueError or complex objects inside the validation errors
+    processed_errors = []
+    for err in exc.errors():
+        e = err.copy()
+        if "ctx" in e and isinstance(e["ctx"], dict):
+            for k, v in e["ctx"].items():
+                e["ctx"][k] = str(v)
+        processed_errors.append(e)
+
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={
-            "detail": exc.errors(),
-            "body": exc.body,
+            "detail": processed_errors,
+            "body": getattr(exc, "body", None),
             "message": "Validation error"
         }
     )
 
 @app.exception_handler(Exception)
 async def general_exception_handler(request: Request, exc: Exception):
-    """Handle all other exceptions"""
+    #"""Handle all other exceptions"""
+    #logger.error(f"Unhandled exception: {exc}", exc_info=True)
+    #return JSONResponse(
+    #    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+    #    content={
+    #        "detail": "Internal server error",
+    #        "message": str(exc) if settings.ENVIRONMENT == "development" else "An error occurred"
+    #    }
+    #)
     logger.error(f"Unhandled exception: {exc}", exc_info=True)
+    try:
+        message = str(exc)
+    except Exception:
+        message = "Unknown error"
+
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
             "detail": "Internal server error",
-            "message": str(exc) if settings.ENVIRONMENT == "development" else "An error occurred"
+            "message": message
         }
     )
 
@@ -212,3 +249,4 @@ async def root():
         "docs": "/docs",
         "health": "/health"
     }
+

@@ -64,3 +64,22 @@ class CRUDSimilarityMatch(CRUDBase[SimilarityMatch, dict, dict]):
         return match
 
 similarity_match_crud = CRUDSimilarityMatch(SimilarityMatch)
+
+# --------------------------------------------
+# 🔍 Text Similarity Utility (TF-IDF + Cosine)
+# --------------------------------------------
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+def compute_tfidf_similarity(text_a: str, text_b: str) -> float:
+    """
+    Compute cosine similarity between two texts using TF-IDF.
+    Returns a score between 0 and 1.
+    """
+    if not text_a.strip() or not text_b.strip():
+        return 0.0
+
+    vectorizer = TfidfVectorizer(stop_words="english")
+    tfidf_matrix = vectorizer.fit_transform([text_a, text_b])
+    similarity = cosine_similarity(tfidf_matrix[0:1], tfidf_matrix[1:2])
+    return float(similarity[0][0])

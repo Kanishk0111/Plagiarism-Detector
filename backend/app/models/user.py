@@ -2,7 +2,7 @@
 from sqlalchemy import Column, String, Boolean, Integer
 from sqlalchemy.orm import relationship
 from .base import BaseModel
-
+#from app.models.base import Base
 class User(BaseModel):
     """
     User model for authentication and document ownership
@@ -12,6 +12,7 @@ class User(BaseModel):
     - One user can have many analyses (one-to-many)
     """
     __tablename__ = "users"
+    __table_args__ = {'extend_existing': True}
     
     # Authentication fields
     email = Column(String(255), unique=True, index=True, nullable=False)

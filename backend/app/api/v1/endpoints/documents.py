@@ -5,8 +5,17 @@ from typing import List
 from app.database import get_db
 from app.crud import document_crud
 from app.models.document import DocumentType, DocumentStatus
+from app.crud import document_crud
 
-router = APIRouter()
+import os
+import shutil
+
+#router = APIRouter()
+router = APIRouter(prefix="/documents", tags=["Documents"])
+
+UPLOAD_DIR = os.path.join(os.getcwd(), "uploads")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+
 
 @router.post("/upload", status_code=status.HTTP_201_CREATED)
 async def upload_document(
@@ -16,6 +25,7 @@ async def upload_document(
     description: str = None,
     db: Session = Depends(get_db)
 ):
+    
     """Upload a new document"""
     # Validate file type
     file_extension = file.filename.split(".")[-1].lower()
@@ -26,9 +36,22 @@ async def upload_document(
         )
     
     # TODO: Save file to disk
-    file_path = f"/uploads/{file.filename}"
-    file_size = 0  # TODO: Get actual file size
-    
+    #file_path = f"/uploads/{file.filename}"
+    #file_size = 0  # TODO: Get actual file size
+    #2. Save file to disk
+    file_path = os.path.join(UPLOAD_DIR, file.filename)
+    try:
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        file_size = os.path.getsize(file_path)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"File save failed: {str(e)}"
+        )
+
+
+
     # Create document record
     document = document_crud.create_document(
         db=db,
