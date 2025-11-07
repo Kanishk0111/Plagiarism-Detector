@@ -1,7 +1,9 @@
-from sqlalchemy import Column, String, Integer, Text, Float, ForeignKey, Enum, Boolean, Index
+from sqlalchemy import Column, String, Integer, Text, Float, ForeignKey, Enum, Boolean, Index, DateTime
 from sqlalchemy.orm import relationship
 import enum
-from .base import BaseModel
+#from .base import BaseModel
+from datetime import datetime
+from app.models.base import Base, BaseModel
 
 class DocumentStatus(str, enum.Enum):
     """Document processing status enumeration"""
@@ -30,6 +32,11 @@ class Document(BaseModel):
     - One document can have many similarity matches (one-to-many)
     """
     __tablename__ = "documents"
+    __table_args__ = (
+        Index('idx_document_user_status', 'user_id', 'status'),
+        Index('idx_document_created', 'created_at'),
+        {'extend_existing': True}, #👈 important fix
+      )  
     
     # File information
     filename = Column(String(255), nullable=False)
@@ -96,10 +103,10 @@ class Document(BaseModel):
     )
     
     # Indexes for performance
-    __table_args__ = (
-        Index('idx_document_user_status', 'user_id', 'status'),
-        Index('idx_document_created', 'created_at'),
-    )
+    #__table_args__ = (
+    #    Index('idx_document_user_status', 'user_id', 'status'),
+    #    Index('idx_document_created', 'created_at'),
+    #)
     
     def __repr__(self):
         return f"<Document(id={self.id}, filename='{self.filename}', status='{self.status.value}')>"
@@ -116,3 +123,6 @@ class Document(BaseModel):
         self.word_count = len(text.split())
         self.sentence_count = text.count('.') + text.count('!') + text.count('?')
         self.paragraph_count = text.count('\n\n') + 1
+
+
+    

@@ -4,6 +4,7 @@ from sqlalchemy.pool import StaticPool
 from typing import Generator
 import os
 
+
 # Database URL from environment variable
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
@@ -33,18 +34,18 @@ def get_db() -> Generator[Session, None, None]:
     finally:
         db.close()
 
-def init_db():
-    """Initialize database - create all tables"""
-    from app.models.base import Base
-    import app.models  # Import all models
-    
-    Base.metadata.create_all(bind=engine)
-    print("Database tables created successfully!")
+#def init_db():
+   # """Initialize database - create all tables"""
+ #   from app.models.base import Base
+  #  import app.models  # Import all models
+   # from app.models.base import Base
+    #Base.metadata.create_all(bind=engine)
+    #print("Database tables created successfully!")
 
-def drop_db():
-    """Drop all database tables - USE WITH CAUTION"""
-    from app.models.base import Base
-    import app.models
-    
-    Base.metadata.drop_all(bind=engine)
-    print("Database tables dropped!")
+#def drop_db():
+ #   """Drop all database tables - USE WITH CAUTION"""
+  #  from app.models.base import Base
+   # import app.models
+    #from app.models.base import Base
+    #Base.metadata.drop_all(bind=engine)
+  #  print("Database tables dropped!")

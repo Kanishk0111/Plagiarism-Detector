@@ -11,12 +11,12 @@ __all__ = [
     'BaseModel',
     'User',
     'Document',
-    'DocumentStatus',
-    'DocumentType',
+   # 'DocumentStatus',
+    #'DocumentType',
     'Analysis',
-    'AnalysisStatus',
-    'AnalysisType',
+   # 'AnalysisStatus',
+    #'AnalysisType',
     'SimilarityMatch',
-    'MatchType',
+    #'MatchType',
     'CorpusDocument'
 ]

@@ -5,8 +5,13 @@ from typing import List
 from app.database import get_db
 from app.crud import analysis_crud, document_crud
 from app.models.analysis import AnalysisType
+from app.crud.analysis_runner import run_analysis_process  # ✅ Import the runner
+from app.core.analysis_runner import process_analysis
 
-router = APIRouter()
+
+
+router = APIRouter(prefix="/analysis", tags=["Analysis"])
+#router = APIRouter()
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
 async def create_analysis(
@@ -34,16 +39,31 @@ async def create_analysis(
         analysis_type=AnalysisType(analysis_type),
         threshold=threshold
     )
+
+     # ✅ Run analysis in the background
+    background_tasks.add_task(process_analysis, db, analysis.id)
+    
+    
     
     # TODO: Add background task to process analysis
     # background_tasks.add_task(process_analysis, analysis.id)
+    #Step 3: Add background task to process analysis
+    if background_tasks:
+        background_tasks.add_task(run_analysis_process, db, analysis.id)
+        message = "Analysis created and scheduled for processing"
+    else:
+        # fallback (e.g., in testing mode)
+        run_analysis_process(db, analysis.id)
+        message = "Analysis created and processed immediately"
+
     
     return {
         "message": "Analysis created successfully",
         "analysis": {
             "id": analysis.id,
             "status": analysis.status,
-            "analysis_type": analysis.analysis_type
+            "analysis_type": analysis.analysis_type,
+            "threshold": analysis.threshold
         }
     }
 
@@ -113,7 +133,10 @@ async def get_analysis_matches(
         )
     
     matches = analysis.similarity_matches.offset(skip).limit(limit).all()
+
     
+    
+
     return [
         {
             "id": match.id,
