@@ -1,3 +1,10 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
+from datetime import timedelta
+from app.models.user import UserCreate, UserResponse, Token
+from app.core.security import (
+    verify_password, 
+    get_password_hash, 
 from fastapi import APIRouter, HTTPException, status, Depends
 from datetime import datetime, timedelta
 from pydantic import BaseModel, EmailStr

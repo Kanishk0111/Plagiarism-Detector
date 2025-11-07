@@ -258,4 +258,4 @@ def test_get_matches_by_analysis(db):
 
 def test_get_top_matches(db):
     """Test getting top N matches"""
-    user = user_crud.create_user(db, "test@example.com", "testuser", "hashed_pass
+    user = user_crud.create_user(db, "test@example.com", "testuser", "hashed_pass")
