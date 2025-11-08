@@ -213,14 +213,10 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={
-            "detail": safe_errors,
-            "body": safe_body,
+            "detail": processed_errors,  # or safe_errors, depending on your logic
+            "body": getattr(exc, "body", None),  # or safe_body
             "message": "Validation error",
             "path": str(request.url)
-        },
-            "detail": processed_errors,
-            "body": getattr(exc, "body", None),
-            "message": "Validation error"
         }
     )
 

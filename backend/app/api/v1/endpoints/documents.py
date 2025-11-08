@@ -332,7 +332,7 @@ async def upload_document(
 ):
     # Upload a new document
     
-    """Upload a new document"""
+    ""Upload a new document""
     # Validate file type
     file_extension = file.filename.split(".")[-1].lower()
     if file_extension not in ["txt", "docx", "pdf"]:
