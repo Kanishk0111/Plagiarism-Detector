@@ -67,6 +67,9 @@ from contextlib import asynccontextmanager
 from app.api.v1.endpoints import auth
 from app.api.v1.api import api_router
 from app.core.config import settings
+from app.utils.nltk_setup import ensure_nltk_data
+ensure_nltk_data()
+
 #from app.database import init_db
 
 app = FastAPI(title="Plagiarism Detection API")
@@ -187,17 +190,17 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         safe_errors.append(safe_err)
 
     safe_body = make_json_safe(getattr(exc, "body", None))
-#@app.exception_handler(RequestValidationError)
-#async def validation_exception_handler(request: Request, exc: RequestValidationError):
-#    """Handle validation errors"""
-#    return JSONResponse(
-#        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-#        content={
-#            "detail": exc.errors(),
-#            "body": exc.body,
-#            "message": "Validation error"
-#        }
-#    )
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Handle validation errors"""
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={
+            "detail": exc.errors(),
+            "body": exc.body,
+            "message": "Validation error"
+        }
+    )
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):

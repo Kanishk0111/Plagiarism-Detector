@@ -58,7 +58,7 @@ def test_register_user(client):
     response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "test@example.com",
+            "email": "roshni@example.com",
             "username": "testuser",
             "password": "testpass123",
             "full_name": "Test User"
@@ -74,8 +74,8 @@ def test_register_duplicate_email(client):
     client.post(
         "/api/v1/auth/register",
         json={
-            "email": "test@example.com",
-            "username": "testuser1",
+            "email": "roshni@example.com",
+            "username": "roshnitest",
             "password": "testpass123"
         }
     )
@@ -84,8 +84,8 @@ def test_register_duplicate_email(client):
     response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "test@example.com",
-            "username": "testuser2",
+            "email": "roshni@example.com",
+            "username": "roshnitest2",
             "password": "testpass123"
         }
     )
@@ -98,8 +98,8 @@ def test_login(client):
     client.post(
         "/api/v1/auth/register",
         json={
-            "email": "test@example.com",
-            "username": "testuser",
+            "email": "roshni@example.com",
+            "username": "roshnitest",
             "password": "testpass123"
         }
     )
@@ -108,7 +108,7 @@ def test_login(client):
     response = client.post(
         "/api/v1/auth/login",
         data={
-            "username": "testuser",
+            "username": "roshnitest",
             "password": "testpass123"
         }
     )
@@ -126,8 +126,8 @@ def test_get_users(client):
     client.post(
         "/api/v1/auth/register",
         json={
-            "email": "test@example.com",
-            "username": "testuser",
+            "email": "roshni@example.com",
+            "username": "roshni",
             "password": "testpass123"
         }
     )
@@ -143,7 +143,7 @@ def test_get_user_by_id(client):
     reg_response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "test@example.com",
+            "email": "roshni@example.com",
             "username": "testuser",
             "password": "testpass123"
         }
@@ -161,7 +161,7 @@ def test_update_user(client):
     reg_response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "test@example.com",
+            "email": "roshni@example.com",
             "username": "testuser",
             "password": "testpass123"
         }
@@ -185,7 +185,7 @@ def test_delete_user(client):
     reg_response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "test@example.com",
+            "email": "roshni@example.com",
             "username": "testuser",
             "password": "testpass123"
         }

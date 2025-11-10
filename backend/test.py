@@ -6,7 +6,7 @@ from app.database import SessionLocal
 db = SessionLocal()
 
 # Create user
-user = User(username="test", email="test@example.com", hashed_password="hashed")
+user = User(username="tttt", email="tttt@example.com", hashed_password="hashed")
 db.add(user)
 db.commit()
 

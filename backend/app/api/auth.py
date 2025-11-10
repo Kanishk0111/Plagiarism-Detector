@@ -5,6 +5,8 @@ from app.models.user import UserCreate, UserResponse, Token
 from app.core.security import (
     verify_password, 
     get_password_hash, 
+    create_access_token, 
+    ACCESS_TOKEN_EXPIRE_MINUTES)
 from fastapi import APIRouter, HTTPException, status, Depends
 from datetime import datetime, timedelta
 from pydantic import BaseModel, EmailStr
