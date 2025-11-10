@@ -1,66 +1,129 @@
 from datetime import datetime, timedelta
-from typing import Optional
-from jose import jwt
+from typing import Optional, Any
+from jose import JWTError, jwt
 from passlib.context import CryptContext
 
 from app.core.config import settings
 
+# Password hashing context
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
-    """Create JWT access token"""
-    to_encode = data.copy()
-    if expires_delta:
-        expire = datetime.utcnow() + expires_delta
-    else:
-        expire = datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    
-    to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
-    return encoded_jwt
+# ===============================
+# PASSWORD OPERATIONS
+# ===============================
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify password against hash"""
+    """
+    Verify a plain password against a hashed password
+    """
     return pwd_context.verify(plain_password, hashed_password)
 
+
 def get_password_hash(password: str) -> str:
-    """Hash password"""
+    """
+    Hash a password using bcrypt
+    """
     return pwd_context.hash(password)
 
 # ===============================
-# backend/run.py
-import uvicorn
+# JWT TOKEN OPERATIONS
+# ===============================
 
-if __name__ == "__main__":
-    uvicorn.run(
-        "app.main:app",
-        host="0.0.0.0",
-        port=8000,
-        reload=True,
-        log_level="info"
+def create_access_token(
+    data: Any,
+    expires_delta: Optional[timedelta] = None,
+    additional_claims: Optional[dict] = None
+) -> str:
+    """
+    Create JWT access token (backward compatible version)
+    
+    Args:
+        data: dict (old style) or str/int (new style) — user info or subject
+        expires_delta: Optional expiration timedelta
+        additional_claims: Optional extra fields for the payload
+    
+    Returns:
+        Encoded JWT token string
+    """
+
+    # Handle both old and new style input
+    if isinstance(data, dict):
+        subject = data.get("sub") or data.get("id") or data.get("user_id") or "unknown"
+        to_encode = data.copy()
+    else:
+        subject = str(data)
+        to_encode = {"sub": subject}
+
+    # Calculate expiration
+    expire = datetime.utcnow() + (
+        expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
 
-# ===============================
-# backend/.env.example
-# Environment
-ENVIRONMENT=development
+    # Add base claims
+    to_encode.update({
+        "exp": expire,
+        "iat": datetime.utcnow(),
+        "type": "access",
+        "sub": str(subject)
+    })
 
-# API
-API_V1_STR=/api/v1
+    # Add additional claims if provided
+    if additional_claims:
+        to_encode.update(additional_claims)
 
-# Security
-SECRET_KEY=your-super-secret-key-change-this-in-production
-ACCESS_TOKEN_EXPIRE_MINUTES=10080
+    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    return encoded_jwt
 
-# Database
-DATABASE_URL=postgresql://plagiarism_user:plagiarism_pass@db:5432/plagiarism_db
 
-# Redis
-REDIS_URL=redis://redis:6379
+def create_refresh_token(
+    subject: str | int,
+    expires_delta: Optional[timedelta] = None
+) -> str:
+    """
+    Create JWT refresh token (longer-lived)
+    """
+    expire = datetime.utcnow() + (
+        expires_delta or timedelta(days=getattr(settings, "REFRESH_TOKEN_EXPIRE_DAYS", 7))
+    )
 
-# File Upload
-UPLOAD_DIR=uploads
-MAX_FILE_SIZE=10485760
+    to_encode = {
+        "exp": expire,
+        "sub": str(subject),
+        "iat": datetime.utcnow(),
+        "type": "refresh"
+    }
 
-# CORS
-ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    return encoded_jwt
+
+
+def decode_token(token: str) -> dict:
+    """
+    Decode and verify JWT token
+    """
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        return payload
+    except JWTError as e:
+        raise JWTError(f"Token decode error: {str(e)}")
+
+
+def verify_token(token: str, token_type: str = "access") -> Optional[str]:
+    """
+    Verify token and return subject (user_id)
+    """
+    try:
+        payload = decode_token(token)
+
+        # Verify token type
+        if payload.get("type") != token_type:
+            return None
+
+        # Get subject (user_id)
+        user_id: str = payload.get("sub")
+        if user_id is None:
+            return None
+
+        return user_id
+    except JWTError:
+        return None

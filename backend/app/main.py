@@ -64,7 +64,8 @@ import logging
 import traceback
 import json
 from contextlib import asynccontextmanager
-from app.api.v1.endpoints import auth
+from app.api.v1.endpoints.auth import router as auth_router
+from app.api.v1.endpoints.corpus import router as corpus_router
 from app.api.v1.api import api_router
 from app.core.config import settings
 from app.utils.nltk_setup import ensure_nltk_data
@@ -74,8 +75,8 @@ ensure_nltk_data()
 
 app = FastAPI(title="Plagiarism Detection API")
 
-app.include_router(auth.router, prefix="/api/v1")
-
+app.include_router(auth_router, prefix="/api/v1")
+#app.include_router(corpus_router, prefix="/api/v1/corpus", tags=["corpus"])
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
