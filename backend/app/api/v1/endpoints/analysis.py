@@ -1,72 +1,57 @@
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List
 
 from app.database import get_db
 from app.crud import analysis_crud, document_crud
 from app.models.analysis import AnalysisType
-from app.crud.analysis_runner import run_analysis_process  # ✅ Import the runner
-from app.core.analysis_runner import process_analysis
 
+router = APIRouter()
 
+class AnalysisCreateRequest(BaseModel):
+    source_document_id: int
+    analysis_type: str = "document_to_corpus"
+    threshold: float = 50.0
 
-router = APIRouter(prefix="/analysis", tags=["Analysis"])
-#router = APIRouter()
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
 async def create_analysis(
-    source_document_id: int,
-    analysis_type: str = "document_to_corpus",
-    threshold: float = 50.0,
-    user_id: int = 1,  # TODO: Get from authenticated user
+    request: AnalysisCreateRequest,       # 👈 Accept JSON body
+    user_id: int = 1,                     # TODO: Get from authenticated user
     background_tasks: BackgroundTasks = None,
     db: Session = Depends(get_db)
 ):
     """Create a new plagiarism analysis"""
+
     # Verify document exists
-    document = document_crud.get(db, source_document_id)
+    document = document_crud.get(db, request.source_document_id)
     if not document:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Document not found"
         )
-    
+
     # Create analysis
     analysis = analysis_crud.create_analysis(
         db=db,
         user_id=user_id,
-        source_document_id=source_document_id,
-        analysis_type=AnalysisType(analysis_type),
-        threshold=threshold
+        source_document_id=request.source_document_id,
+        analysis_type=AnalysisType(request.analysis_type),
+        threshold=request.threshold
     )
 
-     # ✅ Run analysis in the background
-    background_tasks.add_task(process_analysis, db, analysis.id)
-    
-    
-    
     # TODO: Add background task to process analysis
     # background_tasks.add_task(process_analysis, analysis.id)
-    #Step 3: Add background task to process analysis
-    if background_tasks:
-        background_tasks.add_task(run_analysis_process, db, analysis.id)
-        message = "Analysis created and scheduled for processing"
-    else:
-        # fallback (e.g., in testing mode)
-        run_analysis_process(db, analysis.id)
-        message = "Analysis created and processed immediately"
 
-    
     return {
         "message": "Analysis created successfully",
         "analysis": {
             "id": analysis.id,
             "status": analysis.status,
-            "analysis_type": analysis.analysis_type,
-            "threshold": analysis.threshold
+            "analysis_type": analysis.analysis_type
         }
     }
-
 @router.get("/", response_model=List[dict])
 async def get_analyses(
     user_id: int = 1,  # TODO: Get from authenticated user
@@ -133,10 +118,7 @@ async def get_analysis_matches(
         )
     
     matches = analysis.similarity_matches.offset(skip).limit(limit).all()
-
     
-    
-
     return [
         {
             "id": match.id,

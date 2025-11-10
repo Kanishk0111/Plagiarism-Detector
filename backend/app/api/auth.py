@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from datetime import timedelta
@@ -10,12 +11,7 @@ from app.core.security import (
 from fastapi import APIRouter, HTTPException, status, Depends
 from datetime import datetime, timedelta
 from pydantic import BaseModel, EmailStr
-from app.core.security import (
-    get_password_hash,
-    verify_password,
-    create_access_token,
-    ACCESS_TOKEN_EXPIRE_MINUTES,
-)
+from app.schemas.auth import UserRegister
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
@@ -23,11 +19,13 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 fake_users_db = {}
 
 # --------------------- Schemas -----------------------
-class UserCreate(BaseModel):
+class UserRegister(BaseModel):
     email: EmailStr
     username: str
     password: str
-    full_name: str | None = None
+    full_name: Optional[str] = None
+    role: Optional[str] = "user"
+    organization: Optional[str] = None
 
 class UserResponse(BaseModel):
     id: str

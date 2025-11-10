@@ -1,11 +1,9 @@
-import sys, os
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-
+import sys, os
+sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 from app.main import app
 from app.database import get_db
 from app.models.base import Base
@@ -58,7 +56,7 @@ def test_register_user(client):
     response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "roshni@example.com",
+            "email": "test@example.com",
             "username": "testuser",
             "password": "testpass123",
             "full_name": "Test User"
@@ -74,8 +72,8 @@ def test_register_duplicate_email(client):
     client.post(
         "/api/v1/auth/register",
         json={
-            "email": "roshni@example.com",
-            "username": "roshnitest",
+            "email": "test@example.com",
+            "username": "testuser1",
             "password": "testpass123"
         }
     )
@@ -84,8 +82,8 @@ def test_register_duplicate_email(client):
     response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "roshni@example.com",
-            "username": "roshnitest2",
+            "email": "test@example.com",
+            "username": "testuser2",
             "password": "testpass123"
         }
     )
@@ -98,8 +96,8 @@ def test_login(client):
     client.post(
         "/api/v1/auth/register",
         json={
-            "email": "roshni@example.com",
-            "username": "roshnitest",
+            "email": "test@example.com",
+            "username": "testuser",
             "password": "testpass123"
         }
     )
@@ -108,7 +106,7 @@ def test_login(client):
     response = client.post(
         "/api/v1/auth/login",
         data={
-            "username": "roshnitest",
+            "username": "testuser",
             "password": "testpass123"
         }
     )
@@ -126,8 +124,8 @@ def test_get_users(client):
     client.post(
         "/api/v1/auth/register",
         json={
-            "email": "roshni@example.com",
-            "username": "roshni",
+            "email": "test@example.com",
+            "username": "testuser",
             "password": "testpass123"
         }
     )
@@ -143,7 +141,7 @@ def test_get_user_by_id(client):
     reg_response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "roshni@example.com",
+            "email": "test@example.com",
             "username": "testuser",
             "password": "testpass123"
         }
@@ -161,7 +159,7 @@ def test_update_user(client):
     reg_response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "roshni@example.com",
+            "email": "test@example.com",
             "username": "testuser",
             "password": "testpass123"
         }
@@ -185,7 +183,7 @@ def test_delete_user(client):
     reg_response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "roshni@example.com",
+            "email": "test@example.com",
             "username": "testuser",
             "password": "testpass123"
         }
