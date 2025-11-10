@@ -2,6 +2,7 @@ from typing import Optional, List
 from sqlalchemy.orm import Session
 from app.models.corpus import CorpusDocument
 from app.crud.base import CRUDBase
+from datetime import datetime
 
 class CRUDCorpus(CRUDBase[CorpusDocument, dict, dict]):
     """CRUD operations for CorpusDocument model"""

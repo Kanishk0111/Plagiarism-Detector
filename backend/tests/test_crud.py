@@ -8,6 +8,9 @@ from app.models.analysis import Analysis, AnalysisType, AnalysisStatus
 from app.models.similarity_match import SimilarityMatch, MatchType
 from app.models.corpus import CorpusDocument
 from app.crud import user_crud, document_crud, analysis_crud, similarity_match_crud, corpus_crud
+import sys, os
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
 # Test database setup
 SQLALCHEMY_DATABASE_URL = "sqlite:///./test.db"
@@ -258,4 +261,4 @@ def test_get_matches_by_analysis(db):
 
 def test_get_top_matches(db):
     """Test getting top N matches"""
-    user = user_crud.create_user(db, "test@example.com", "testuser", "hashed_pass
+    user = user_crud.create_user(db, "test@example.com", "testuser", "hashed_pass")
