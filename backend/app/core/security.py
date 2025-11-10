@@ -22,6 +22,7 @@ def get_password_hash(password: str) -> str:
     """
     Hash a password safely, ensuring it does not exceed bcrypt's 72-byte limit.
     """
+    return pwd_context.hash(password[:72])
     # Truncate password bytes if longer than 72 bytes (bcrypt limit)
     password_bytes = password.encode("utf-8")
     if len(password_bytes) > 72:
@@ -46,13 +47,20 @@ def create_access_token(
     """
     Create JWT access token
     """
+    if expires_delta:
+        expire = datetime.now() + expires_delta
+    else:
+        expire = datetime.now() + timedelta(
+            minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
+        )
+    
     expire = datetime.utcnow() + (expires_delta or timedelta(
         minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
     ))
     to_encode = {
         "exp": expire,
         "sub": str(subject),
-        "iat": datetime.utcnow(),
+        "iat": datetime.now(),
         "type": "access"
     }
     if additional_claims:
@@ -72,13 +80,20 @@ def create_refresh_token(
     """
     Create JWT refresh token (longer-lived)
     """
+    if expires_delta:
+        expire = datetime.now() + expires_delta
+    else:
+        expire = datetime.now() + timedelta(
+            days=settings.REFRESH_TOKEN_EXPIRE_DAYS
+        )
+    
     expire = datetime.utcnow() + (expires_delta or timedelta(
         days=settings.REFRESH_TOKEN_EXPIRE_DAYS
     ))
     to_encode = {
         "exp": expire,
         "sub": str(subject),
-        "iat": datetime.utcnow(),
+        "iat": datetime.now(),
         "type": "refresh"
     }
     encoded_jwt = jwt.encode(
