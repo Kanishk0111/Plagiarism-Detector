@@ -44,8 +44,9 @@ async def upload_document(
     
     return {
         "message": "Document uploaded successfully",
+        "document_id": document.id,  # ✅ add this
         "document": {
-            "id": document.id,
+            
             "filename": document.filename,
             "status": document.status
         }

@@ -1,13 +1,17 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { CloudUpload, FileText, CheckCircle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 
 export default function Upload() {
   const [file, setFile] = useState(null);
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded] = useState(false);
+  const navigate = useNavigate();
 
+  // 📂 Handle file selection
   const handleFile = (selectedFile) => {
     if (selectedFile) {
       setFile(selectedFile);
@@ -15,6 +19,7 @@ export default function Upload() {
     }
   };
 
+  // 🎯 Handle drag & drop behavior
   const handleDrag = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -30,20 +35,91 @@ export default function Upload() {
     handleFile(droppedFile);
   };
 
-  const handleUpload = () => {
+  // 🚀 Handle upload + analysis creation
+  const handleUpload = async () => {
     if (!file) {
-      alert("Please select a file first!");
+      toast.error("Please select a file before uploading!");
       return;
     }
 
     setUploading(true);
-    // Simulate upload delay
-    setTimeout(() => {
-      setUploading(false);
+
+    try {
+      // Step 1️⃣: Upload document
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const uploadResponse = await fetch(
+        "http://127.0.0.1:8000/api/v1/documents/upload",
+        {
+          method: "POST",
+          body: formData,
+        }
+      );
+
+      if (!uploadResponse.ok) {
+        throw new Error(`Document upload failed: ${uploadResponse.status}`);
+      }
+
+      const uploadData = await uploadResponse.json();
+      console.log("📤 Upload response:", uploadData);
+
+      // Support both backend formats: { document_id } or { document: { id: ... } }
+      const documentId =
+        uploadData.document_id ||
+        uploadData.document?.id ||
+        uploadData.id;
+
+      if (!documentId) {
+        throw new Error("Invalid upload response — missing document ID.");
+      }
+
+      toast.success("Document uploaded successfully! ✅");
+
+      // Step 2️⃣: Create analysis for the uploaded document
+      const analysisResponse = await fetch(
+        "http://127.0.0.1:8000/api/v1/analysis/",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source_document_id: documentId,
+            analysis_type: "document_to_corpus",
+            threshold: 50.0,
+          }),
+        }
+      );
+
+      if (!analysisResponse.ok) {
+        throw new Error(`Analysis creation failed: ${analysisResponse.status}`);
+      }
+
+      const analysisData = await analysisResponse.json();
+      console.log("🧠 Analysis response:", analysisData);
+
+      // Support both { analysis_id } or { analysis: { id: ... } }
+      const analysisId =
+        analysisData.analysis_id ||
+        analysisData.analysis?.id ||
+        analysisData.id;
+
+      if (!analysisId) {
+        throw new Error("Invalid analysis response — missing analysis ID.");
+      }
+
+      toast.success("Analysis started successfully! 🧩");
       setUploaded(true);
-      console.log("Uploaded file:", file.name);
-      // 🔗 TODO: integrate backend API call here later
-    }, 2000);
+      setUploading(false);
+
+      // Step 3️⃣: Redirect to Analysis page
+      setTimeout(() => {
+        navigate(`/analysis/${analysisId}`);
+      }, 1200);
+    } catch (error) {
+      console.error("❌ Upload or Analysis Error:", error);
+      toast.error("Error uploading file or starting analysis. Please check backend logs.");
+      setUploading(false);
+    }
   };
 
   return (
@@ -54,12 +130,14 @@ export default function Upload() {
         transition={{ duration: 0.6 }}
         className="bg-white/80 backdrop-blur-xl shadow-xl rounded-2xl p-10 w-full max-w-lg text-center"
       >
-        <h1 className="text-3xl font-bold text-blue-600 mb-2">Upload Document</h1>
+        <h1 className="text-3xl font-bold text-blue-600 mb-2">
+          Upload Document
+        </h1>
         <p className="text-gray-600 mb-8">
           Upload a document (.txt, .pdf, .docx) to analyze for plagiarism.
         </p>
 
-        {/* Drag & Drop Area */}
+        {/* 🌥 Drag & Drop Upload Area */}
         <div
           onDragEnter={handleDrag}
           onDragLeave={handleDrag}
@@ -103,7 +181,7 @@ export default function Upload() {
           )}
         </div>
 
-        {/* Upload Button */}
+        {/* 🔘 Upload Button */}
         <div className="mt-8">
           <motion.button
             whileHover={{ scale: 1.03 }}
@@ -119,7 +197,7 @@ export default function Upload() {
             {uploading ? "Uploading..." : "Upload & Analyze"}
           </motion.button>
 
-          {/* Upload Success Message */}
+          {/* ✅ Upload Success Message */}
           {uploaded && (
             <motion.div
               initial={{ opacity: 0, y: 10 }}

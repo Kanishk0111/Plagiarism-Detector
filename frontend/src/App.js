@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from 'react-query';
 import './App.css';
+import { Toaster } from "react-hot-toast";
 
 
 // Import components (we'll create these later)
@@ -27,12 +28,14 @@ function App() {
               <Route path="/" element={<Home />} />
               <Route path="/upload" element={<Upload />} />
               <Route path="/analysis" element={<Analysis />} />
-              <Route path="/results/:id" element={<Results />} />
+              <Route path="/results/:analysis_id" element={<Results />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
 
             </Routes>
           </main>
+           {/* 🔥 Toasts for feedback */}
+          <Toaster position="top-right" reverseOrder={false} />
         </div>
       </Router>
     </QueryClientProvider>
