@@ -1,8 +1,6 @@
-from pydantic import BaseModel, EmailStr, field_validator, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, validator, Field
 from typing import Optional
 import re
-
-from fastapi import HTTPException
 
 from app.core.config import settings
 
@@ -14,16 +12,14 @@ class UserRegister(BaseModel):
     full_name: Optional[str] = Field(None, max_length=200)
     organization: Optional[str] = Field(None, max_length=200)
     
-    @field_validator('username')
+    @validator('username')
     def username_alphanumeric(cls, v):
-        """ Validate username is alphanumeric with underscores """
+        """Validate username is alphanumeric with underscores"""
         if not re.match(r'^[a-zA-Z0-9_]+$', v):
-            # Raise a ValueError so FastAPI can serialize it correctly
-            raise ValueError("Username can only contain letters, numbers, and underscores")
-
+            raise ValueError('Username must be alphanumeric with underscores only')
         return v
-
-    @field_validator('password')
+    
+    @validator('password')
     def password_strength(cls, v):
         """Validate password strength"""
         errors = []
@@ -78,7 +74,8 @@ class UserResponse(BaseModel):
     document_count: int
     analysis_count: int
     
-    model_config = ConfigDict(from_attributes=True)
+    class Config:
+        from_attributes = True
 
 class LoginResponse(BaseModel):
     """Schema for login response"""
