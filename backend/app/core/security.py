@@ -4,6 +4,44 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 
 from app.core.config import settings
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.orm import Session
+
+from app.crud import user_crud
+from app.database import get_db
+
+# OAuth2 scheme for dependency injection
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
+# ===============================
+# GET CURRENT USER FROM TOKEN
+# ===============================
+def get_current_user_from_token(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    """
+    Dependency to get the current user from access token
+    """
+    user_id = verify_token(token, token_type="access")
+    if user_id is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+
+    user = user_crud.get(db, int(user_id))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+
+    return user
+
+# ===============================
+# DECODE REFRESH TOKEN
+# ===============================
+def decode_refresh_token(refresh_token: str):
+    """
+    Decode a refresh token and return user_id
+    """
+    user_id = verify_token(refresh_token, token_type="refresh")
+    if user_id is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+    return int(user_id)
 
 # Password hashing context
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")

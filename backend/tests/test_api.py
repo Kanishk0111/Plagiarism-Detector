@@ -58,12 +58,17 @@ def test_register_user(client):
         json={
             "email": "test@example.com",
             "username": "testuser",
-            "password": "testpass123",
+            "password": "Testpass123",
             "full_name": "Test User"
         }
     )
+    print("DEBUG:", response.json())  # 👈 add this line
+
     assert response.status_code == 201
-    assert response.json()["message"] == "User registered successfully"
+    data = response.json()
+    assert "access_token" in data
+    assert "user" in data
+    assert data["user"]["email"] == "test@example.com"
     print("✅ User registration test passed")
 
 def test_register_duplicate_email(client):
@@ -74,7 +79,7 @@ def test_register_duplicate_email(client):
         json={
             "email": "test@example.com",
             "username": "testuser1",
-            "password": "testpass123"
+            "password": "Testpass123"
         }
     )
     
@@ -84,9 +89,11 @@ def test_register_duplicate_email(client):
         json={
             "email": "test@example.com",
             "username": "testuser2",
-            "password": "testpass123"
+            "password": "Testpass123"
         }
     )
+    print("DEBUG:", response.json())
+
     assert response.status_code == 400
     print("✅ Duplicate email test passed")
 
@@ -98,7 +105,7 @@ def test_login(client):
         json={
             "email": "test@example.com",
             "username": "testuser",
-            "password": "testpass123"
+            "password": "Testpass123"
         }
     )
     
@@ -107,7 +114,7 @@ def test_login(client):
         "/api/v1/auth/login",
         data={
             "username": "testuser",
-            "password": "testpass123"
+            "password": "Testpass123"
         }
     )
     assert response.status_code == 200
@@ -126,7 +133,7 @@ def test_get_users(client):
         json={
             "email": "test@example.com",
             "username": "testuser",
-            "password": "testpass123"
+            "password": "Testpass123"
         }
     )
     
@@ -143,7 +150,7 @@ def test_get_user_by_id(client):
         json={
             "email": "test@example.com",
             "username": "testuser",
-            "password": "testpass123"
+            "password": "Testpass123"
         }
     )
     user_id = reg_response.json()["user"]["id"]
@@ -161,7 +168,7 @@ def test_update_user(client):
         json={
             "email": "test@example.com",
             "username": "testuser",
-            "password": "testpass123"
+            "password": "Testpass123"
         }
     )
     user_id = reg_response.json()["user"]["id"]
@@ -185,7 +192,7 @@ def test_delete_user(client):
         json={
             "email": "test@example.com",
             "username": "testuser",
-            "password": "testpass123"
+            "password": "Testpass123"
         }
     )
     user_id = reg_response.json()["user"]["id"]
