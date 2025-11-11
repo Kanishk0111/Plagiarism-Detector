@@ -271,7 +271,7 @@ def test_change_password_success(client, test_user_data):
     response = client.post(
         "/api/v1/auth/change-password",
         headers={"Authorization": f"Bearer {token}"},
-        data={
+        json={
             "old_password": test_user_data["password"],
             "new_password": "NewSecurePass456"
         }
@@ -301,7 +301,7 @@ def test_change_password_wrong_old_password(client, test_user_data):
     response = client.post(
         "/api/v1/auth/change-password",
         headers={"Authorization": f"Bearer {token}"},
-        data={
+        json={
             "old_password": "WrongOldPass123",
             "new_password": "NewSecurePass456"
         }
