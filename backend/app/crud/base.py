@@ -2,9 +2,9 @@
 from typing import Generic, TypeVar, Type, Optional, List, Any
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from app.models.base import Base
+from app.models.base import BaseModel, Base
 
-ModelType = TypeVar("ModelType", bound=Base)
+ModelType = TypeVar("ModelType", bound=Base) # type: ignore
 CreateSchemaType = TypeVar("CreateSchemaType", bound=BaseModel)
 UpdateSchemaType = TypeVar("UpdateSchemaType", bound=BaseModel)
 
@@ -16,7 +16,9 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
     
     def get(self, db: Session, id: int) -> Optional[ModelType]:
         """Get a single record by ID"""
-        return db.query(self.model).filter(self.model.id == id).first()
+        return db.query(self.model).filter(
+            self.model.id == id
+        ).first()
     
     def get_multi(
         self, 
