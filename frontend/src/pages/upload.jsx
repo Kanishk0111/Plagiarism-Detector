@@ -35,7 +35,7 @@ export default function Upload() {
     handleFile(droppedFile);
   };
 
-  // 🚀 Handle upload + analysis creation
+  // 🚀 Upload file + trigger analysis
   const handleUpload = async () => {
     if (!file) {
       toast.error("Please select a file before uploading!");
@@ -43,19 +43,17 @@ export default function Upload() {
     }
 
     setUploading(true);
+    console.log("🚀 Upload started for:", file.name);
 
     try {
       // Step 1️⃣: Upload document
       const formData = new FormData();
       formData.append("file", file);
 
-      const uploadResponse = await fetch(
-        "http://127.0.0.1:8000/api/v1/documents/upload",
-        {
-          method: "POST",
-          body: formData,
-        }
-      );
+      const uploadResponse = await fetch("http://127.0.0.1:8000/api/v1/documents/upload", {
+        method: "POST",
+        body: formData,
+      });
 
       if (!uploadResponse.ok) {
         throw new Error(`Document upload failed: ${uploadResponse.status}`);
@@ -64,60 +62,63 @@ export default function Upload() {
       const uploadData = await uploadResponse.json();
       console.log("📤 Upload response:", uploadData);
 
-      // Support both backend formats: { document_id } or { document: { id: ... } }
       const documentId =
         uploadData.document_id ||
         uploadData.document?.id ||
         uploadData.id;
 
       if (!documentId) {
-        throw new Error("Invalid upload response — missing document ID.");
+        throw new Error("Missing document ID in upload response.");
       }
 
-      toast.success("Document uploaded successfully! ✅");
+      toast.success("✅ Document uploaded successfully!");
 
-      // Step 2️⃣: Create analysis for the uploaded document
-      const analysisResponse = await fetch(
-        "http://127.0.0.1:8000/api/v1/analysis/",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            source_document_id: documentId,
-            analysis_type: "document_to_corpus",
-            threshold: 50.0,
-          }),
-        }
-      );
+      // Step 2️⃣: Create analysis
+      const analysisPayload = {
+        source_document_id: Number(documentId),
+        analysis_type: "document_to_corpus",
+        threshold: 50.0,
+      };
+
+      console.log("📦 Sending analysis payload:", analysisPayload);
+
+      const analysisResponse = await fetch("http://127.0.0.1:8000/api/v1/analysis/", {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(analysisPayload),
+      });
 
       if (!analysisResponse.ok) {
         throw new Error(`Analysis creation failed: ${analysisResponse.status}`);
       }
 
       const analysisData = await analysisResponse.json();
-      console.log("🧠 Analysis response:", analysisData);
+      console.log("🧠 Analysis creation response:", analysisData);
 
-      // Support both { analysis_id } or { analysis: { id: ... } }
-      const analysisId =
-        analysisData.analysis_id ||
-        analysisData.analysis?.id ||
-        analysisData.id;
+      const analysisId = analysisData?.analysis?.id;
+      console.log("🆔 Extracted Analysis ID:", analysisId);
 
       if (!analysisId) {
-        throw new Error("Invalid analysis response — missing analysis ID.");
+        toast.error("Missing analysis ID from backend response.");
+        throw new Error("Invalid analysis response — missing ID.");
       }
 
-      toast.success("Analysis started successfully! 🧩");
+      // 3️⃣ Confirm analysis ID exists and redirect
+      toast.success("🧩 Analysis started successfully!");
       setUploaded(true);
       setUploading(false);
 
-      // Step 3️⃣: Redirect to Analysis page
+      // Safety delay to ensure data persistence
       setTimeout(() => {
-        navigate(`/analysis/${analysisId}`);
-      }, 1200);
+        console.log(`🔗 Redirecting to /analysis/${analysisId}`);
+        navigate(`/analysis/${analysisId}`, { replace: true });
+      }, 1500);
     } catch (error) {
       console.error("❌ Upload or Analysis Error:", error);
-      toast.error("Error uploading file or starting analysis. Please check backend logs.");
+      toast.error("Error uploading file or starting analysis. Check backend logs.");
       setUploading(false);
     }
   };

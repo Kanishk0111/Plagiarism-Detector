@@ -106,11 +106,10 @@ app = FastAPI(
 # ===============================
 # MIDDLEWARE CONFIGURATION
 # ===============================
-
-# CORS Middleware - Allow frontend to access API
+# ✅ CORS Middleware — allow frontend to access backend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.ALLOWED_ORIGINS,
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

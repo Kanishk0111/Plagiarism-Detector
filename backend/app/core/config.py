@@ -29,14 +29,26 @@ class Settings(BaseSettings):
     REQUIRE_DIGIT: bool = True
     REQUIRE_SPECIAL_CHAR: bool = False
     
-    # CORS
-    ALLOWED_ORIGINS: List[str] = [
-        "http://localhost:3000",
-        "http://localhost:8000",
-        "http://127.0.0.1:3000",
+    # =====================================================
+    # CORS CONFIGURATION
+    # =====================================================
+    # Allowed origins for frontend apps
+    BACKEND_CORS_ORIGINS: List[str] = [
+        "http://localhost:3000",       # Local React app
+        "http://127.0.0.1:3000",       # Alternate local dev
+        "http://localhost:8000",       # Local FastAPI testing
+        # Add production domain when deployed, e.g.:
+        # "https://yourfrontenddomain.com",
     ]
+
+    # Hosts allowed to connect (optional)
     ALLOWED_HOSTS: List[str] = ["localhost", "127.0.0.1"]
-    
+
+    @property
+    def cors_origins(self) -> List[str]:
+        """Return sanitized list of allowed CORS origins"""
+        return [origin.strip() for origin in self.BACKEND_CORS_ORIGINS if origin.strip()]
+
     # Database
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
