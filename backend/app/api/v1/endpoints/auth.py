@@ -62,6 +62,8 @@ async def register(
         )
     
     # Hash password
+    print("RAW PASSWORD:", repr(user_data.password))
+    print("LEN:", len(user_data.password))
     hashed_password = get_password_hash(user_data.password)
     
     # Create user
