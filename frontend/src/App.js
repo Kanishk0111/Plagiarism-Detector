@@ -4,14 +4,18 @@ import { QueryClient, QueryClientProvider } from "react-query";
 import "./App.css";
 import { Toaster } from "react-hot-toast";
 
+
 // Import components
+import Dashboard from "./pages/dashboard.jsx";
 import Header from "./components/common/Header.jsx";
 import Home from "./pages/home";
-import Upload from "./pages/upload.jsx";
+import Uploadpage from "./pages/upload.jsx";
 import Analysis from "./pages/analysis.jsx";
 import Results from "./pages/results.jsx";
 import Login from "./pages/login.jsx";
 import Register from "./pages/register.jsx";
+import AnalysisList from "./pages/analysis-list.jsx";
+import UserProfile from "./pages/user-profile.jsx";
 
 // Create a query client for React Query
 const queryClient = new QueryClient();
@@ -30,8 +34,13 @@ function App() {
               {/* 🏠 Home */}
               <Route path="/" element={<Home />} />
 
+              <Route path="/test-dashboard" element={<Dashboard />} />
+
+
               {/* 📤 Upload Page */}
-              <Route path="/upload" element={<Upload />} />
+              <Route path="/upload" element={<Uploadpage />} />
+
+              <Route path="/analysis" element={<AnalysisList />} />
 
               {/* 🧠 Analysis (Progress/Status) */}
               <Route path="/analysis/:analysisId" element={<Analysis />} />
@@ -42,6 +51,8 @@ function App() {
               {/* 🔐 Auth Pages */}
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+
+              <Route path="/profile" element={<UserProfile />} />
 
               {/* 🧭 Fallback */}
               <Route
@@ -58,6 +69,7 @@ function App() {
                 }
               />
             </Routes>
+            
           </main>
 
           {/* 🔔 Toast Notifications */}

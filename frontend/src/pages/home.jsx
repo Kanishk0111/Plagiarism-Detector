@@ -3,40 +3,10 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 
 export default function Home() {
-  return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-blue-50 via-white to-gray-50 text-gray-800">
-      {/* ===== HEADER ===== */}
-      <header className="w-full bg-white shadow-sm sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto flex justify-between items-center py-4 px-6">
-          <Link
-            to="/"
-            className="text-2xl font-bold text-blue-600 hover:text-blue-700 transition"
-          >
-            Advanced Plagiarism Detector
-          </Link>
-          <nav className="space-x-6 text-gray-600 font-medium">
-            <Link to="/" className="hover:text-blue-600">
-              Home
-            </Link>
-            <Link to="/upload" className="hover:text-blue-600">
-              Upload
-            </Link>
-            <Link to="/analysis" className="hover:text-blue-600">
-              Analysis
-            </Link>
-            <Link to="/about" className="hover:text-blue-600">
-              About
-            </Link>
-            <Link
-              to="/login"
-              className="border border-blue-600 px-4 py-1 rounded-lg text-blue-600 hover:bg-blue-600 hover:text-white transition"
-            >
-              Login
-            </Link>
-          </nav>
-        </div>
-      </header>
+  const token = localStorage.getItem("token");
 
+  return (
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 text-gray-800">
       {/* ===== HERO SECTION ===== */}
       <main className="flex-1 flex flex-col items-center justify-center text-center px-6 mt-16">
         <motion.h1
@@ -46,38 +16,44 @@ export default function Home() {
           className="text-5xl sm:text-6xl font-extrabold mb-6 leading-tight"
         >
           AI-Powered{" "}
-          <span className="text-blue-600">Plagiarism Detection System</span>
+          <span className="text-blue-700">Plagiarism Detection System</span>
         </motion.h1>
 
         <motion.p
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3, duration: 0.8 }}
-          className="text-lg text-gray-600 max-w-2xl mb-10"
+          className="text-lg text-gray-700 max-w-2xl mb-10"
         >
           Detect plagiarism with precision using semantic and contextual
           similarity analysis. Upload your documents and get detailed reports
           instantly.
         </motion.p>
 
+        {/* ===== CALL TO ACTION ===== */}
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.6, duration: 0.7 }}
           className="flex gap-4 flex-wrap justify-center"
         >
+          {/* Dynamic Get Started Button */}
           <Link
-            to="/upload"
+            to={token ? "/upload" : "/login"}
             className="bg-blue-600 text-white px-8 py-3 rounded-lg shadow-md hover:bg-blue-700 transition-transform transform hover:scale-105"
           >
             Get Started
           </Link>
-          <Link
-            to="/analysis"
-            className="border border-blue-600 text-blue-600 px-8 py-3 rounded-lg hover:bg-blue-50 transition-transform transform hover:scale-105"
-          >
-            View Analysis
-          </Link>
+
+          {/* Only show 'View Analysis' if logged in */}
+          {token && (
+            <Link
+              to="/analysis"
+              className="border border-blue-600 text-blue-600 px-8 py-3 rounded-lg hover:bg-blue-50 transition-transform transform hover:scale-105"
+            >
+              View Analysis
+            </Link>
+          )}
         </motion.div>
 
         {/* ===== FEATURE CARDS ===== */}
@@ -107,9 +83,9 @@ export default function Home() {
       </main>
 
       {/* ===== FOOTER ===== */}
-      <footer className="bg-gray-100 mt-16 py-6 text-center text-sm text-gray-600">
+      <footer className="bg-white/60 backdrop-blur-sm mt-16 py-6 text-center text-sm text-gray-700 border-t border-gray-200">
         <p>© {new Date().getFullYear()} Advanced Plagiarism Detector</p>
-        <p className="mt-1">Built with ❤️ using React, Django & AI</p>
+        <p className="mt-1 text-gray-500">Built with ❤️ using React, Django & AI</p>
       </footer>
     </div>
   );
@@ -120,7 +96,7 @@ function FeatureCard({ title, desc, icon }) {
   return (
     <motion.div
       whileHover={{ scale: 1.05 }}
-      className="bg-white p-8 rounded-2xl shadow hover:shadow-lg transition duration-300 text-left"
+      className="bg-white/80 backdrop-blur-md p-8 rounded-2xl shadow hover:shadow-lg transition duration-300 text-left border border-gray-100"
     >
       <div className="text-4xl mb-4">{icon}</div>
       <h3 className="text-xl font-semibold mb-2 text-gray-800">{title}</h3>
