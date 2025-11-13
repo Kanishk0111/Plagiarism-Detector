@@ -4,7 +4,7 @@ sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 import tempfile
 from pathlib import Path
 
-from app.services.document_parser import (
+from ocument_parser import (
     DocumentParser,
     DocumentParserError,
     UnsupportedFileTypeError,
