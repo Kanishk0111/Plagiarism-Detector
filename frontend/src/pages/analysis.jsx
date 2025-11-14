@@ -5,12 +5,14 @@ import { useNavigate, useParams } from "react-router-dom";
 
 export default function Analysis() {
   const navigate = useNavigate();
-  const { analysis_id } = useParams();
+
+  // ✅ Correct param name (must match App.jsx route)
+  const { analysisId } = useParams();
+
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState("Initializing analysis engine...");
   const [completed, setCompleted] = useState(false);
 
-  // Step-by-step messages for dynamic animation
   const steps = [
     "Analyzing text patterns...",
     "Extracting linguistic features...",
@@ -21,19 +23,22 @@ export default function Analysis() {
 
   useEffect(() => {
     let stepIndex = 0;
+
     const interval = setInterval(() => {
       setProgress((prev) => {
         const next = prev + 20;
+
         if (next >= 100) {
           clearInterval(interval);
           setCompleted(true);
           setStatus("Analysis completed successfully ✅");
 
-          // 👇 Add small delay before redirect to results page
+          // Redirect to results after slight delay
           setTimeout(() => {
-            navigate(`/results/${analysis_id}`);
+            navigate(`/results/${analysisId}`);
           }, 1500);
         }
+
         return next;
       });
 
@@ -44,7 +49,7 @@ export default function Analysis() {
     }, 1200);
 
     return () => clearInterval(interval);
-  }, [navigate, analysis_id]);
+  }, [navigate, analysisId]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-blue-100 px-6">
@@ -54,7 +59,6 @@ export default function Analysis() {
         transition={{ duration: 0.6 }}
         className="bg-white/80 backdrop-blur-xl shadow-2xl rounded-2xl p-10 w-full max-w-lg text-center border border-gray-100"
       >
-        {/* Animated Header Icon */}
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
@@ -92,7 +96,6 @@ export default function Analysis() {
           ></motion.div>
         </div>
 
-        {/* Animated Loader */}
         {!completed && (
           <motion.div
             animate={{ rotate: 360 }}
@@ -103,17 +106,15 @@ export default function Analysis() {
           </motion.div>
         )}
 
-        {/* Step Icons */}
         <div className="mt-8 flex justify-center space-x-8 text-gray-400">
           <Search size={28} />
           <FileText size={28} />
           <BrainCircuit size={28} />
         </div>
 
-        {/* Analysis ID */}
         <p className="mt-8 text-sm text-gray-500">
           Report ID:{" "}
-          <span className="font-semibold text-blue-700">{analysis_id}</span>
+          <span className="font-semibold text-blue-700">{analysisId}</span>
         </p>
       </motion.div>
 

@@ -1,112 +1,195 @@
 import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import toast from "react-hot-toast";
 
 export default function Results() {
-  // ✅ Get analysisId from the route
   const { analysisId } = useParams();
+  const navigate = useNavigate();
+
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  console.log("🧠 Route param received:", analysisId);
+  // Utility function: Get risk color based on similarity
+  const getRiskLevel = (score) => {
+    if (score < 20) return "low";
+    if (score < 50) return "medium";
+    return "high";
+  };
 
   useEffect(() => {
     if (!analysisId) {
-      setError("No analysis ID found in route!");
+      setError("No analysis ID found.");
       setLoading(false);
       return;
     }
 
-    const fetchAnalysis = async () => {
-      try {
-        console.log(`📡 Fetching analysis ${analysisId}...`);
-        const res = await fetch(`http://127.0.0.1:8000/api/v1/analysis/${analysisId}`);
+    const token = localStorage.getItem("token");
+    if (!token) {
+      toast.error("Please login first.");
+      navigate("/login");
+      return;
+    }
 
-        if (!res.ok) {
-          throw new Error(`Failed to fetch analysis (status ${res.status})`);
-        }
+    const load = async () => {
+      try {
+        const res = await fetch(
+          `http://127.0.0.1:8000/api/v1/analysis/${analysisId}`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          }
+        );
+
+        if (!res.ok) throw new Error("Failed to fetch analysis.");
 
         const data = await res.json();
-        console.log("✅ Analysis fetched:", data);
-
         setAnalysis(data);
       } catch (err) {
-        console.error("❌ Error fetching analysis:", err);
-        setError("Failed to fetch analysis results. Please check backend or ID.");
-        toast.error("Failed to load analysis data.");
+        console.error(err);
+        setError("Could not load analysis.");
+        toast.error("Error fetching data.");
       } finally {
         setLoading(false);
       }
     };
 
-    fetchAnalysis();
-  }, [analysisId]);
+    load();
+  }, [analysisId, navigate]);
 
-  // ⏳ Loading UI
-  if (loading) {
+  if (loading)
     return (
-      <div className="min-h-screen flex items-center justify-center text-gray-600">
+      <div className="min-h-screen flex items-center justify-center text-gray-700">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           className="text-center"
         >
-          <p className="text-lg font-medium mb-2">Loading analysis results...</p>
+          <p className="text-lg mb-3">Loading analysis...</p>
           <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
         </motion.div>
       </div>
     );
-  }
 
-  // ⚠️ Error state
-  if (error) {
+  if (error)
     return (
       <div className="min-h-screen flex items-center justify-center text-red-600 font-semibold">
-        <p>{error}</p>
+        {error}
       </div>
     );
-  }
 
-  // ✅ Success state
+  const similarity = analysis?.overall_similarity_score || 0;
+  const risk = getRiskLevel(similarity);
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 to-blue-100 flex flex-col items-center justify-center px-6">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-blue-100 flex items-center justify-center px-6 py-10">
       <motion.div
         initial={{ opacity: 0, y: 40 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
-        className="bg-white shadow-xl rounded-2xl p-10 max-w-3xl w-full"
+        className="bg-white shadow-xl rounded-2xl p-10 max-w-4xl w-full border border-gray-200"
       >
-        <h1 className="text-3xl font-bold text-blue-600 mb-6 text-center">
+        {/* Header */}
+        <h1 className="text-3xl font-bold text-blue-700 text-center mb-8">
           Plagiarism Analysis Report
         </h1>
 
-        <div className="grid grid-cols-2 gap-4 text-gray-700">
+        {/* Summary Section */}
+        <div className="grid grid-cols-2 gap-6 text-gray-700 mb-6">
           <div>
-            <p><strong>ID:</strong> {analysis.id}</p>
-            <p><strong>Status:</strong> {analysis.status}</p>
-            <p><strong>Similarity:</strong> {analysis.overall_similarity_score?.toFixed(2)}%</p>
+            <p><strong>ID:</strong> {analysis?.id}</p>
+            <p><strong>Status:</strong> {analysis?.status}</p>
+            <p>
+              <strong>Similarity:</strong>{" "}
+              {similarity.toFixed(2)}%
+            </p>
           </div>
+
           <div>
-            <p><strong>Risk Level:</strong> {analysis.risk_level || "Pending"}</p>
-            <p><strong>Matches:</strong> {analysis.matches_count}</p>
-            <p><strong>Created:</strong> {new Date(analysis.created_at).toLocaleString()}</p>
+            <p><strong>Matches:</strong> {analysis?.matches_count}</p>
+            <p>
+              <strong>Risk Level:</strong>{" "}
+              <span
+                className={`px-3 py-1 rounded-lg text-white ${
+                  risk === "low"
+                    ? "bg-green-500"
+                    : risk === "medium"
+                    ? "bg-yellow-500"
+                    : "bg-red-500"
+                }`}
+              >
+                {risk.toUpperCase()}
+              </span>
+            </p>
+            <p>
+              <strong>Created:</strong>{" "}
+              {new Date(analysis?.created_at).toLocaleString()}
+            </p>
           </div>
         </div>
 
-        <div className="mt-6 p-4 rounded-xl bg-gray-100 text-gray-800 text-sm">
-          <p><strong>Processing Time:</strong> {analysis.processing_time || "Not completed yet"}</p>
-          <p><strong>Flagged Documents:</strong> {analysis.flagged_documents}</p>
+        {/* COLOR CODED SIMILARITY BAR */}
+        <div className="mt-6">
+          <p className="text-sm text-gray-600 mb-2">
+            Overall Similarity Score
+          </p>
+          <div className="w-full h-4 bg-gray-200 rounded-full overflow-hidden">
+            <motion.div
+              initial={{ width: 0 }}
+              animate={{ width: `${similarity}%` }}
+              transition={{ duration: 1 }}
+              className={`h-full ${
+                risk === "low"
+                  ? "bg-green-500"
+                  : risk === "medium"
+                  ? "bg-yellow-500"
+                  : "bg-red-600"
+              }`}
+            ></motion.div>
+          </div>
         </div>
 
-        <div className="mt-8 text-center">
-          <button
+        {/* FULL MATCH BREAKDOWN */}
+        <div className="mt-10">
+          <h2 className="text-2xl font-bold text-gray-800 mb-4">
+            Match Breakdown
+          </h2>
+
+          {analysis?.matches?.length === 0 && (
+            <p className="text-gray-600 italic">No matches found.</p>
+          )}
+
+          {analysis?.matches?.map((match, idx) => (
+            <motion.div
+              key={idx}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.1 }}
+              className="p-4 bg-gray-100 rounded-xl mb-4 border border-gray-200"
+            >
+              <p><strong>Source:</strong> {match.source_title}</p>
+              <p><strong>Similarity:</strong> {match.similarity.toFixed(2)}%</p>
+              <p><strong>Type:</strong> {match.type}</p>
+
+              <div className="mt-2 bg-white p-3 rounded-lg text-sm text-gray-800 border border-gray-300">
+                <strong>Matched Text:</strong>
+                <p className="mt-1 italic text-gray-700">
+                  “{match.matched_text}”
+                </p>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+
+        {/* Refresh Button */}
+        <div className="mt-10 text-center">
+          <motion.button
+            whileHover={{ scale: 1.08 }}
+            className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-md transition-all"
             onClick={() => window.location.reload()}
-            className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow transition-all"
           >
             Refresh Results
-          </button>
+          </motion.button>
         </div>
       </motion.div>
     </div>
