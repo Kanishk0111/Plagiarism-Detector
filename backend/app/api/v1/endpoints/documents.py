@@ -35,7 +35,7 @@ def process_document_background(document_id: int, file_path: str):
         # Get document
         document = document_crud.get(db, document_id)
         if not document:
-            logger.error(f"Document {document_id} not found")
+            logger.error(f"Document {document_id} not found") #line 38
             return
         
         # Update status to processing

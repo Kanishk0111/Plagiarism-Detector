@@ -10,9 +10,12 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
-
-# ROUTERS
-from app.api.v1.api import api_router
+import time
+import logging
+import traceback
+import json
+from fastapi.security import OAuth2PasswordBearer
+from contextlib import asynccontextmanager
 from app.api.v1.endpoints.auth import router as auth_router
 
 # CONFIG
@@ -20,8 +23,8 @@ from app.core.config import settings
 from app.utils.nltk_setup import ensure_nltk_data
 ensure_nltk_data()
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+#from app.database import init_db
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
 # ======================================================
@@ -35,9 +38,6 @@ async def lifespan(app: FastAPI):
     logger.info("🛑 Application shutting down...")
 
 
-# ======================================================
-# CREATE APPLICATION
-# ======================================================
 app = FastAPI(
     title=settings.PROJECT_NAME,
     description="Advanced Plagiarism Detection System API",
@@ -45,7 +45,46 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url="/openapi.json",
-    lifespan=lifespan
+    lifespan=lifespan,
+    swagger_ui_parameters={"persistAuthorization": True}
+)
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+
+    openapi_schema = app.openapi()
+    openapi_schema["components"]["securitySchemes"] = {
+        "BearerAuth": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT"
+        }
+    }
+    openapi_schema["security"] = [{"BearerAuth": []}]
+    app.openapi_schema = openapi_schema
+    return app.openapi_schema
+
+app.openapi = custom_openapi
+
+
+app.include_router(auth_router, prefix="/api/v1")
+#app.include_router(corpus_router, prefix="/api/v1/corpus", tags=["corpus"])
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+# Create FastAPI application
+app = FastAPI(
+    title=settings.PROJECT_NAME,
+    description="Advanced Plagiarism Detection System API",
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+    lifespan=lifespan,
+    swagger_ui_parameters={"persistAuthorization": True}
+
 )
 
 
