@@ -1,35 +1,76 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
+import axios from "axios";
+import API_BASE_URL from "../config";
 
 export default function Register() {
   const navigate = useNavigate();
+
   const [formData, setFormData] = useState({
-    name: "",
+    full_name: "",
+    username: "",
     email: "",
+    organization: "",
     password: "",
     confirmPassword: "",
   });
 
-  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (formData.password !== formData.confirmPassword) {
-      alert("Passwords do not match!");
+      alert("Passwords do not match");
       return;
     }
 
-    console.log("Registering:", formData);
-    // 🔗 TODO: connect to backend POST /register API here
+    setLoading(true);
 
-    // Navigate to login after fake success delay
-    setTimeout(() => navigate("/login"), 1000);
+    try {
+      // 👇 EXACT payload backend expects
+      const payload = {
+        email: formData.email,
+        username: formData.username,
+        password: formData.password,
+        full_name: formData.full_name,
+        organization: formData.organization || null,
+      };
+
+      const res = await axios.post(
+        `${API_BASE_URL}/api/v1/auth/register`,
+        payload
+      );
+
+      console.log("REGISTER RESPONSE:", res.data);
+
+      alert("Registration successful! Please log in.");
+      navigate("/login");
+    } catch (error) {
+      console.error("REGISTER ERROR:", error);
+
+      // Try to show a meaningful message from backend
+      const detail = error.response?.data?.detail;
+
+      if (Array.isArray(detail)) {
+        // validation error list from FastAPI
+        const msg = detail
+          .map((e) => e.msg || JSON.stringify(e))
+          .join("\n");
+        alert(msg);
+      } else if (typeof detail === "string") {
+        alert(detail);
+      } else {
+        alert("Registration failed. Please check your details and try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -55,12 +96,28 @@ export default function Register() {
             </label>
             <input
               type="text"
-              name="name"
+              name="full_name"
               placeholder="John Doe"
-              value={formData.name}
+              value={formData.full_name}
               onChange={handleChange}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all"
               required
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all"
+            />
+          </div>
+
+          {/* Username */}
+          <div>
+            <label className="block text-gray-700 font-medium mb-2">
+              Username
+            </label>
+            <input
+              type="text"
+              name="username"
+              placeholder="johndoe_123"
+              value={formData.username}
+              onChange={handleChange}
+              required
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all"
             />
           </div>
 
@@ -72,11 +129,26 @@ export default function Register() {
             <input
               type="email"
               name="email"
-              placeholder="example@gmail.com"
+              placeholder="user@example.com"
               value={formData.email}
               onChange={handleChange}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all"
               required
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all"
+            />
+          </div>
+
+          {/* Organization (Optional) */}
+          <div>
+            <label className="block text-gray-700 font-medium mb-2">
+              Organization (Optional)
+            </label>
+            <input
+              type="text"
+              name="organization"
+              placeholder="Your Institute / Company"
+              value={formData.organization}
+              onChange={handleChange}
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all"
             />
           </div>
 
@@ -85,23 +157,15 @@ export default function Register() {
             <label className="block text-gray-700 font-medium mb-2">
               Password
             </label>
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                name="password"
-                placeholder="••••••••"
-                value={formData.password}
-                onChange={handleChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all"
-                required
-              />
-              <span
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-3 cursor-pointer text-gray-500 hover:text-gray-700"
-              >
-                {showPassword ? "🙈" : "👁️"}
-              </span>
-            </div>
+            <input
+              type="password"
+              name="password"
+              placeholder="Strong password"
+              value={formData.password}
+              onChange={handleChange}
+              required
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all"
+            />
           </div>
 
           {/* Confirm Password */}
@@ -112,11 +176,11 @@ export default function Register() {
             <input
               type="password"
               name="confirmPassword"
-              placeholder="••••••••"
+              placeholder="Repeat password"
               value={formData.confirmPassword}
               onChange={handleChange}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all"
               required
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all"
             />
           </div>
 
@@ -125,9 +189,10 @@ export default function Register() {
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
             type="submit"
-            className="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold shadow hover:bg-purple-700 transition-all"
+            disabled={loading}
+            className="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold shadow hover:bg-purple-700 transition-all disabled:opacity-50"
           >
-            Create Account
+            {loading ? "Creating account..." : "Create Account"}
           </motion.button>
         </form>
 

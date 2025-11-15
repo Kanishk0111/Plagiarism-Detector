@@ -71,8 +71,8 @@ class UserResponse(BaseModel):
     is_active: bool
     is_admin: bool
     is_verified: bool
-    document_count: int
-    analysis_count: int
+    document_count: Optional[int] = 0
+    analysis_count: Optional[int] =0
     
     class Config:
         from_attributes = True

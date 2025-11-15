@@ -1,25 +1,24 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
 import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
-import { FileSearch, Loader2 } from "lucide-react";
-import toast from "react-hot-toast";
+import { FileSearch, Loader2, AlertCircle } from "lucide-react";
+import API_BASE_URL from "../config";
 
 export default function AnalysisList() {
   const [analyses, setAnalyses] = useState([]);
   const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
+
+  const token = localStorage.getItem("access_token");
 
   useEffect(() => {
     const fetchAnalyses = async () => {
       try {
-        const token = localStorage.getItem("token");
-        const response = await axios.get("http://127.0.0.1:8000/api/v1/analysis/", {
+        const res = await fetch(`${API_BASE_URL}/api/v1/analysis/`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        setAnalyses(response.data.analyses || []);
-      } catch (error) {
-        toast.error("Failed to fetch analyses.");
+        const data = await res.json();
+        setAnalyses(data);
+      } catch (err) {
+        console.error("Failed to load analyses", err);
       } finally {
         setLoading(false);
       }
@@ -29,98 +28,76 @@ export default function AnalysisList() {
   }, []);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 px-6 py-12">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 p-8">
       <motion.div
-        initial={{ opacity: 0, y: 40 }}
+        initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
-        className="bg-white rounded-2xl shadow-xl w-full max-w-5xl p-10 border border-gray-100"
+        className="max-w-5xl mx-auto bg-white p-8 rounded-2xl shadow-xl"
       >
-        {/* Header */}
-        <div className="text-center mb-10">
-          <h1 className="text-4xl font-extrabold mb-4 text-gray-800">
-            Your <span className="text-blue-600">Analysis Reports</span>
-          </h1>
-          <p className="text-gray-600">
-            Review completed analyses or check their progress in real time.
-          </p>
-        </div>
+        <h1 className="text-3xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+          <FileSearch size={28} className="text-blue-600" />
+          Your Analyses
+        </h1>
 
-        {/* Loading State */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-20 text-blue-600">
-            <Loader2 className="animate-spin mb-4" size={36} />
-            <p className="font-medium">Fetching your analyses...</p>
+          <div className="flex justify-center py-20">
+            <Loader2 className="animate-spin text-blue-600" size={36} />
           </div>
         ) : analyses.length === 0 ? (
-          <div className="text-center text-gray-600 py-20">
-            <FileSearch className="mx-auto text-blue-400 mb-4" size={48} />
-            <p>No analysis reports found yet.</p>
-            <button
-              onClick={() => navigate("/upload")}
-              className="mt-6 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition"
-            >
-              Start New Analysis
-            </button>
+          <div className="text-center py-20">
+            <AlertCircle className="mx-auto text-gray-400" size={40} />
+            <p className="text-gray-500 mt-2">No analyses found.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
-              <thead className="bg-blue-600 text-white">
-                <tr>
-                  <th className="px-6 py-3 font-semibold">#</th>
-                  <th className="px-6 py-3 font-semibold">Document</th>
-                  <th className="px-6 py-3 font-semibold">Status</th>
-                  <th className="px-6 py-3 font-semibold">Average Score</th>
-                  <th className="px-6 py-3 font-semibold">Created</th>
-                  <th className="px-6 py-3 font-semibold text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 bg-white">
-                {analyses.map((analysis, index) => (
-                  <tr
-                    key={analysis.id}
-                    className="hover:bg-blue-50 transition"
-                  >
-                    <td className="px-6 py-3 font-medium text-gray-700">
-                      {index + 1}
-                    </td>
-                    <td className="px-6 py-3 text-gray-700">
-                      {analysis.document_title || "Untitled"}
-                    </td>
-                    <td className="px-6 py-3">
+          <div className="space-y-4">
+            {analyses.map((analysis, idx) => (
+              <motion.div
+                key={analysis.id}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: idx * 0.05 }}
+                className="border border-gray-200 bg-gray-50 rounded-xl p-5 hover:shadow-md transition"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-lg font-semibold text-gray-800">
+                      Analysis #{analysis.id}
+                    </h2>
+                    <p className="text-gray-600 text-sm">
+                      Status:{" "}
                       <span
-                        className={`px-3 py-1 rounded-full text-xs font-medium ${
+                        className={
                           analysis.status === "completed"
-                            ? "bg-green-100 text-green-700"
+                            ? "text-green-600 font-medium"
                             : analysis.status === "failed"
-                            ? "bg-red-100 text-red-700"
-                            : "bg-yellow-100 text-yellow-700"
-                        }`}
+                            ? "text-red-600 font-medium"
+                            : "text-blue-600 font-medium"
+                        }
                       >
                         {analysis.status}
                       </span>
-                    </td>
-                    <td className="px-6 py-3 text-gray-700">
-                      {analysis.avg_score
-                        ? `${analysis.avg_score.toFixed(2)}%`
-                        : "-"}
-                    </td>
-                    <td className="px-6 py-3 text-gray-500">
-                      {new Date(analysis.created_at).toLocaleDateString()}
-                    </td>
-                    <td className="px-6 py-3 text-center">
-                      <button
-                        onClick={() => navigate(`/results/${analysis.id}`)}
-                        className="text-blue-600 hover:underline font-medium"
-                      >
-                        View Report
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </p>
+
+                    {analysis.overall_similarity_score !== null && (
+                      <p className="text-sm text-gray-600 mt-1">
+                        Similarity Score:{" "}
+                        <span className="font-semibold text-blue-700">
+                          {analysis.overall_similarity_score.toFixed(2)}%
+                        </span>
+                      </p>
+                    )}
+                  </div>
+
+                  <a
+                    href={`/analysis/${analysis.id}`}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm"
+                  >
+                    View Details
+                  </a>
+                </div>
+              </motion.div>
+            ))}
           </div>
         )}
       </motion.div>

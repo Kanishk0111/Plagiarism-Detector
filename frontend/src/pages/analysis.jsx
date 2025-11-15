@@ -1,128 +1,71 @@
+// frontend/src/pages/analysis.jsx
+
 import React, { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { Loader2, BrainCircuit, Search, FileText, CheckCircle } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import axios from "axios";
+import API_BASE_URL from "../config";
+import { Loader2 } from "lucide-react";
 
 export default function Analysis() {
-  const navigate = useNavigate();
-
-  // ✅ Correct param name (must match App.jsx route)
-  const { analysisId } = useParams();
-
-  const [progress, setProgress] = useState(0);
-  const [status, setStatus] = useState("Initializing analysis engine...");
-  const [completed, setCompleted] = useState(false);
-
-  const steps = [
-    "Analyzing text patterns...",
-    "Extracting linguistic features...",
-    "Comparing against academic sources...",
-    "Scanning online repositories...",
-    "Finalizing similarity report..."
-  ];
+  const { analysisId } = useParams();   // ✅ THE FIX
+  const [loading, setLoading] = useState(true);
+  const [analysis, setAnalysis] = useState(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    let stepIndex = 0;
+    if (!analysisId) {
+      setError("Invalid analysis ID");
+      setLoading(false);
+      return;
+    }
 
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        const next = prev + 20;
+    const token = localStorage.getItem("access_token");
 
-        if (next >= 100) {
-          clearInterval(interval);
-          setCompleted(true);
-          setStatus("Analysis completed successfully ✅");
+    axios
+      .get(`${API_BASE_URL}/api/v1/analysis/${analysisId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((res) => {
+        setAnalysis(res.data);
+      })
+      .catch((err) => {
+        setError(err.response?.data?.detail || "Failed to fetch analysis");
+      })
+      .finally(() => setLoading(false));
+  }, [analysisId]);
 
-          // Redirect to results after slight delay
-          setTimeout(() => {
-            navigate(`/results/${analysisId}`);
-          }, 1500);
-        }
+  // LOADING UI
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center">
+        <Loader2 size={40} className="animate-spin text-blue-600" />
+        <p className="mt-4 text-lg font-medium text-gray-700">
+          Processing Analysis...
+        </p>
+      </div>
+    );
+  }
 
-        return next;
-      });
+  // ERROR UI
+  if (error) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center">
+        <h1 className="text-3xl font-bold text-red-600 mb-3">Analysis Error</h1>
+        <p className="text-gray-600 text-lg">{error}</p>
+      </div>
+    );
+  }
 
-      if (stepIndex < steps.length) {
-        setStatus(steps[stepIndex]);
-        stepIndex++;
-      }
-    }, 1200);
-
-    return () => clearInterval(interval);
-  }, [navigate, analysisId]);
-
+  // SUCCESS UI
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-blue-100 px-6">
-      <motion.div
-        initial={{ opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        className="bg-white/80 backdrop-blur-xl shadow-2xl rounded-2xl p-10 w-full max-w-lg text-center border border-gray-100"
-      >
-        <motion.div
-          initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.3, duration: 0.5 }}
-          className="flex justify-center mb-6"
-        >
-          {!completed ? (
-            <BrainCircuit size={64} className="text-blue-600 drop-shadow-md" />
-          ) : (
-            <CheckCircle size={64} className="text-green-500 drop-shadow-md" />
-          )}
-        </motion.div>
+    <div className="p-10">
+      <h1 className="text-3xl font-bold text-blue-700 mb-4">
+        Analysis #{analysisId}
+      </h1>
 
-        <h1 className="text-3xl font-bold text-blue-700 mb-3">
-          {!completed ? "Analyzing Document" : "Analysis Complete"}
-        </h1>
-
-        <p
-          className={`text-gray-600 mb-8 transition-all ${
-            completed ? "text-green-600 font-medium" : ""
-          }`}
-        >
-          {status}
-        </p>
-
-        {/* Progress Bar */}
-        <div className="w-full bg-gray-200 rounded-full h-4 overflow-hidden mb-6">
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${progress}%` }}
-            transition={{ duration: 0.5, ease: "easeInOut" }}
-            className={`h-full ${
-              completed ? "bg-green-500" : "bg-blue-600"
-            }`}
-          ></motion.div>
-        </div>
-
-        {!completed && (
-          <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ repeat: Infinity, duration: 1.2, ease: "linear" }}
-            className="flex justify-center mb-3"
-          >
-            <Loader2 size={32} className="text-blue-500" />
-          </motion.div>
-        )}
-
-        <div className="mt-8 flex justify-center space-x-8 text-gray-400">
-          <Search size={28} />
-          <FileText size={28} />
-          <BrainCircuit size={28} />
-        </div>
-
-        <p className="mt-8 text-sm text-gray-500">
-          Report ID:{" "}
-          <span className="font-semibold text-blue-700">{analysisId}</span>
-        </p>
-      </motion.div>
-
-      <footer className="mt-8 text-gray-500 text-sm">
-        {completed
-          ? "Analysis finished. Redirecting to results..."
-          : "AI-Powered Plagiarism Detection in Progress..."}
-      </footer>
+      <pre className="bg-gray-100 p-4 rounded-lg text-sm">
+        {JSON.stringify(analysis, null, 2)}
+      </pre>
     </div>
   );
 }

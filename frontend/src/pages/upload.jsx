@@ -1,8 +1,11 @@
+// frontend/src/pages/upload.jsx
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { Upload, FileText, Loader2, Layers } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Upload, FileText, Layers, Loader2 } from "lucide-react";
+import axios from "axios";
+import API_BASE_URL from "../config";
 import toast from "react-hot-toast";
+import { useNavigate } from "react-router-dom";
 
 export default function UploadPage() {
   const [mode, setMode] = useState("single");
@@ -10,241 +13,313 @@ export default function UploadPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleFileChange = (e) => {
-    const selected = Array.from(e.target.files || []);
-    setFiles(selected);
+  // -------------------------------------------------------------
+  // WAIT UNTIL DOCUMENT STATUS = "completed"
+  // -------------------------------------------------------------
+  const waitForDocumentProcessing = async (documentId, token) => {
+    return new Promise((resolve, reject) => {
+      let attempts = 0;
+
+      const interval = setInterval(async () => {
+        attempts++;
+
+        try {
+          const res = await axios.get(
+            `${API_BASE_URL}/api/v1/documents/${documentId}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+
+          if (res.data.status === "completed") {
+            clearInterval(interval);
+            resolve();
+          }
+
+          if (res.data.status === "failed") {
+            clearInterval(interval);
+            reject("Document processing failed");
+          }
+
+          if (attempts > 40) {
+            clearInterval(interval);
+            reject("Processing timeout");
+          }
+        } catch (err) {
+          clearInterval(interval);
+          reject(err);
+        }
+      }, 2000);
+    });
   };
 
+  // -------------------------------------------------------------
+  // UPLOAD SINGLE DOCUMENT
+  // -------------------------------------------------------------
+  const uploadSingle = async (file) => {
+    const token = localStorage.getItem("access_token");
+    const form = new FormData();
+    form.append("file", file);
+
+    const res = await axios.post(
+      `${API_BASE_URL}/api/v1/documents/upload`,
+      form,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    );
+
+    return res.data.document.id;
+  };
+
+  // -------------------------------------------------------------
+  // CREATE ANALYSIS FOR SINGLE DOC
+  // -------------------------------------------------------------
+  const createAnalysis = async (documentId) => {
+    const token = localStorage.getItem("access_token");
+
+    const res = await axios.post(
+      `${API_BASE_URL}/api/v1/analysis/`,
+      {
+        source_document_id: documentId,
+        use_corpus: true,
+        algorithm: "tfidf_cosine",
+        threshold: 50,
+      },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+
+    return res.data.id;
+  };
+
+  // -------------------------------------------------------------
+  // UPLOAD MULTIPLE DOCS
+  // -------------------------------------------------------------
+  const uploadMultiple = async (files) => {
+    const token = localStorage.getItem("access_token");
+
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f));
+
+    const res = await axios.post(
+      `${API_BASE_URL}/api/v1/documents/upload-multiple`,
+      form,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    );
+
+    return res.data.uploaded.map((d) => d.document_id);
+  };
+
+  // -------------------------------------------------------------
+  // CREATE MULTI-DOC COMPARISON
+  // -------------------------------------------------------------
+  const createMultiAnalysis = async (docIds) => {
+    const token = localStorage.getItem("access_token");
+
+    const res = await axios.post(
+      `${API_BASE_URL}/api/v1/analysis/`,
+      {
+        source_document_id: docIds[0],
+        target_document_ids: docIds.slice(1),
+        use_corpus: false,
+        algorithm: "tfidf_cosine",
+        threshold: 50,
+      },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+
+    return res.data.id;
+  };
+
+  // -------------------------------------------------------------
+  // UPLOAD HANDLER
+  // -------------------------------------------------------------
   const handleUpload = async () => {
-    if (!files.length) {
-      toast.error("Please select at least one file.");
+    if (files.length === 0) {
+      toast.error("Choose a file first.");
       return;
     }
 
-    setLoading(true);
-    const token = localStorage.getItem("token");
-    const formData = new FormData();
-
-    files.forEach((file) => formData.append("files", file));
-
     try {
+      setLoading(true);
+      const token = localStorage.getItem("access_token");
+
+      // ---------------- SINGLE UPLOAD ----------------
       if (mode === "single") {
-        formData.delete("files");
-        formData.append("file", files[0]);
-        formData.append("auto_analyze", "true");
+        toast.loading("Uploading file…");
+        const docId = await uploadSingle(files[0]);
 
-        const uploadRes = await fetch("http://127.0.0.1:8000/api/v1/documents/upload", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-          body: formData,
-        });
+        toast.dismiss();
+        toast.loading("Processing document…");
 
-        const uploadData = await uploadRes.json();
-        if (!uploadRes.ok) throw new Error(uploadData.detail || "Upload failed");
+        await waitForDocumentProcessing(docId, token);
 
-        const docId = uploadData.document?.id;
+        toast.dismiss();
+        toast.success("Document processed! Starting analysis…");
 
-        const analysisRes = await fetch("http://127.0.0.1:8000/api/v1/analysis/", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ document_id: docId }),
-        });
+        const analysisId = await createAnalysis(docId);
+        if (!analysisId) {
+          toast.error("Analysis creation failed.");
+          return;
+        }
 
-        const analysis = await analysisRes.json();
-        if (!analysisRes.ok) throw new Error(analysis.detail || "Analysis failed");
+        navigate(`/results/${analysisId}`);
+        //navigate(`/analysis/${analysisId}`);
+      }
 
-        toast.success("Upload successful. Redirecting to analysis...");
-        navigate(`/analysis/${analysis.id}`);
-      } else {
-        const uploadRes = await fetch("http://127.0.0.1:8000/api/v1/documents/upload-multiple", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-          body: formData,
-        });
+      // ---------------- MULTIPLE UPLOAD ----------------
+      if (mode === "multiple") {
+        if (files.length < 2) {
+          toast.error("Upload at least 2 files.");
+          return;
+        }
 
-        const uploadData = await uploadRes.json();
-        if (!uploadRes.ok) throw new Error(uploadData.detail || "Upload failed");
+        toast.loading("Uploading files…");
+        const docIds = await uploadMultiple(files);
 
-        const docIds = uploadData.uploaded.map((d) => d.document_id);
-        if (docIds.length < 2) throw new Error("Upload at least two valid files.");
+        toast.dismiss();
+        toast.loading("Processing all documents…");
 
-        const compareRes = await fetch("http://127.0.0.1:8000/api/v1/analysis/internal", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ document_ids: docIds }),
-        });
+        for (const id of docIds) {
+          await waitForDocumentProcessing(id, token);
+        }
 
-        const compareData = await compareRes.json();
-        if (!compareRes.ok) throw new Error(compareData.detail || "Comparison failed");
+        toast.dismiss();
+        toast.success("All documents processed! Starting comparison…");
 
-        toast.success("Internal comparison started.");
-        navigate(`/results/${compareData.batch_id}`);
+        const analysisId = await createMultiAnalysis(docIds);
+        if (!analysisId) {
+          toast.error("Analysis creation failed.");
+          return;
+        }
+
+        navigate(`/results/${analysisId}`);
+        //navigate(`/analysis/${analysisId}`);
       }
     } catch (err) {
-      toast.error(err.message || "Something went wrong.");
+      toast.dismiss();
+      toast.error(err.response?.data?.detail || "Processing failed.");
+      console.error("UPLOAD/ANALYSIS ERROR → ", err);
     } finally {
       setLoading(false);
     }
   };
 
+  // -------------------------------------------------------------
+  // UI
+  // -------------------------------------------------------------
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 px-6">
       <motion.div
-        initial={{ opacity: 0, y: 30 }}
+        initial={{ opacity: 0, y: 25 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8, ease: "easeOut" }}
-        className="bg-white rounded-2xl shadow-xl w-full max-w-3xl p-10 border border-gray-100"
+        transition={{ duration: 0.6 }}
+        className="bg-white rounded-2xl shadow-xl w-full max-w-3xl p-10"
       >
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7 }}
-          className="text-center mb-10"
-        >
-          <h1 className="text-4xl font-extrabold mb-4 text-gray-800">
-            Advanced <span className="text-blue-600">Plagiarism Detection</span>
-          </h1>
-          <p className="text-gray-500 mt-2">
-            Upload your document to check for plagiarism or compare multiple files.
-          </p>
-        </motion.div>
+        <h1 className="text-4xl font-extrabold text-center mb-2">
+          Upload <span className="text-blue-600">Documents</span>
+        </h1>
+        <p className="text-center text-gray-500 mb-8">
+          Upload single or multiple documents for plagiarism detection.
+        </p>
 
-        {/* Mode Selector */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.2, duration: 0.6 }}
-          className="flex justify-center mb-8 space-x-4"
-        >
+        {/* MODE SWITCH */}
+        <div className="flex justify-center gap-4 mb-8">
           <button
+            className={`px-6 py-2 rounded-md ${
+              mode === "single"
+                ? "bg-blue-600 text-white"
+                : "bg-gray-200 text-gray-600"
+            }`}
             onClick={() => {
               setMode("single");
               setFiles([]);
             }}
-            className={`px-6 py-2 rounded-md text-sm font-medium transition-all ${
-              mode === "single"
-                ? "bg-blue-600 text-white"
-                : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-            }`}
           >
-            Single File
+            Single Upload
           </button>
+
           <button
+            className={`px-6 py-2 rounded-md ${
+              mode === "multiple"
+                ? "bg-blue-600 text-white"
+                : "bg-gray-200 text-gray-600"
+            }`}
             onClick={() => {
               setMode("multiple");
               setFiles([]);
             }}
-            className={`px-6 py-2 rounded-md text-sm font-medium transition-all ${
-              mode === "multiple"
-                ? "bg-blue-600 text-white"
-                : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-            }`}
           >
-            Multiple Files
+            Multiple Upload
           </button>
-        </motion.div>
+        </div>
 
-        {/* Upload Zone */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.7 }}
-          className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors bg-gray-50"
-        >
-          <div className="flex flex-col items-center space-y-3">
-            {mode === "single" ? (
-              <FileText className="text-blue-500" size={44} />
-            ) : (
-              <Layers className="text-blue-500" size={44} />
-            )}
+        {/* UPLOAD BOX */}
+        <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-gray-50">
+          {mode === "single" ? (
+            <FileText size={42} className="text-blue-500 mx-auto mb-3" />
+          ) : (
+            <Layers size={42} className="text-blue-500 mx-auto mb-3" />
+          )}
 
-            <p className="text-gray-700 font-medium">
-              {mode === "single"
-                ? "Upload a file to analyze against global sources"
-                : "Upload 2 or more files for internal comparison"}
-            </p>
+          <label
+            htmlFor="file-input"
+            className="cursor-pointer px-6 py-2 bg-blue-100 text-blue-700 rounded-lg inline-flex items-center"
+          >
+            <Upload size={18} className="mr-2" />
+            {mode === "single" ? "Choose File" : "Choose Files"}
+          </label>
 
-            {/* Light Blue Choose File Button */}
-            <motion.label
-              whileHover={{ scale: 1.05 }}
-              htmlFor="file-upload"
-              className="mt-3 inline-flex items-center px-6 py-2 bg-blue-100 text-blue-700 rounded-lg cursor-pointer hover:bg-blue-200 transition font-medium border border-blue-200"
-            >
-              <Upload size={18} className="mr-2" />
-              {mode === "single" ? "Choose File" : "Choose Files"}
-            </motion.label>
+          <input
+            id="file-input"
+            type="file"
+            multiple={mode === "multiple"}
+            accept=".pdf,.txt,.doc,.docx,.rtf"
+            className="hidden"
+            onChange={(e) => setFiles(Array.from(e.target.files))}
+          />
 
-            <input
-              key={`${mode}-${Date.now()}`}
-              type="file"
-              id="file-upload"
-              name="files"
-              multiple={mode === "multiple"}
-              accept=".pdf,.doc,.docx,.txt"
-              onChange={handleFileChange}
-              className="hidden"
-            />
+          {files.length > 0 && (
+            <div className="mt-4 bg-gray-100 border p-3 rounded-lg text-sm max-h-40 overflow-y-auto">
+              {files.map((f, i) => (
+                <div key={i} className="flex justify-between py-1 border-b">
+                  <span>{f.name}</span>
+                  <span className="text-gray-500">
+                    {(f.size / 1024).toFixed(1)} KB
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
-            {/* File Summary */}
-            {files.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.2 }}
-                className="mt-4 w-full text-left text-gray-700"
-              >
-                <p className="text-sm font-medium mb-2">
-                  📄 {files.length} {files.length === 1 ? "file selected" : "files selected"}
-                </p>
-
-                <ul className="text-sm text-gray-600 bg-gray-100 rounded-lg p-3 max-h-40 overflow-auto w-full">
-                  {files.map((file, idx) => (
-                    <li key={idx} className="truncate border-b last:border-0 py-1">
-                      {file.name}
-                    </li>
-                  ))}
-                </ul>
-              </motion.div>
-            )}
-          </div>
-        </motion.div>
-
-        {/* Upload Button */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 0.6 }}
-          className="flex justify-center mt-10"
-        >
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            onClick={handleUpload}
+        {/* SUBMIT BUTTON */}
+        <div className="text-center mt-8">
+          <button
             disabled={loading}
-            className={`px-8 py-3 flex items-center justify-center rounded-lg font-medium text-white transition-all ${
-              loading
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-blue-600 hover:bg-blue-700 shadow-sm"
-            }`}
+            onClick={handleUpload}
+            className={`px-8 py-3 text-white rounded-lg ${
+              loading ? "bg-gray-400" : "bg-blue-600 hover:bg-blue-700"
+            } flex items-center mx-auto`}
           >
             {loading ? (
               <>
-                <Loader2 className="animate-spin mr-2" size={18} /> Uploading...
+                <Loader2 className="animate-spin mr-2" size={18} /> Processing…
               </>
             ) : (
               <>
-                <Upload size={18} className="mr-2" />{" "}
-                {mode === "single" ? "Start Analysis" : "Start Comparison"}
+                <Upload size={18} className="mr-2" />
+                {mode === "single" ? "Start Analysis" : "Upload & Compare"}
               </>
             )}
-          </motion.button>
-        </motion.div>
+          </button>
+        </div>
       </motion.div>
     </div>
   );

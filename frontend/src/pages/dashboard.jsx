@@ -1,191 +1,107 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import React from "react";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileText, BarChart2, User, LogOut, UploadCloud } from "lucide-react";
-import toast from "react-hot-toast";
 
 export default function Dashboard() {
-  const [user, setUser] = useState(null);
-  const [stats, setStats] = useState({ uploads: 0, completed: 0 });
-  const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
-
   const token = localStorage.getItem("token");
 
-  // Redirect to login if not authenticated
-  useEffect(() => {
-    if (!token) {
-      navigate("/login");
-      return;
-    }
-
-    const fetchUser = async () => {
-      try {
-        const res = await fetch("http://127.0.0.1:8000/api/v1/users/me", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed to fetch user");
-        setUser(data);
-      } catch (err) {
-        toast.error(err.message);
-        navigate("/login");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchUser();
-  }, [navigate, token]);
-
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    toast.success("Logged out successfully!");
-    navigate("/login");
-  };
-
-  if (loading)
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 text-blue-700 font-medium">
-        Loading your dashboard...
-      </div>
-    );
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 text-gray-800">
-      {/* ===== HEADER ===== */}
-      <header className="bg-white/80 backdrop-blur-md shadow-sm sticky top-0 z-50 border-b border-gray-200">
-        <div className="max-w-7xl mx-auto flex justify-between items-center py-4 px-6">
-          <h1 className="text-2xl font-bold text-blue-700">
-            Advanced Plagiarism Detector
-          </h1>
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 text-gray-800">
+      {/* ===== HERO SECTION ===== */}
+      <main className="flex-1 flex flex-col items-center justify-center text-center px-6 mt-16">
+        <motion.h1
+          initial={{ opacity: 0, y: -30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8 }}
+          className="text-5xl sm:text-6xl font-extrabold mb-6 leading-tight"
+        >
+          AI-Powered{" "}
+          <span className="text-blue-700">Plagiarism Detection System</span>
+        </motion.h1>
 
-          <nav className="flex items-center gap-6 text-gray-700 font-medium">
-            <Link to="/upload" className="hover:text-blue-600 flex items-center gap-1">
-              <UploadCloud size={18} /> Upload
-            </Link>
-            <Link to="/analysis" className="hover:text-blue-600 flex items-center gap-1">
-              <BarChart2 size={18} /> View Analysis
-            </Link>
-            <Link to="/profile" className="hover:text-blue-600 flex items-center gap-1">
-              <User size={18} /> My Profile
-            </Link>
-            <button
-              onClick={handleLogout}
-              className="text-red-600 hover:text-red-700 flex items-center gap-1"
-            >
-              <LogOut size={18} /> Logout
-            </button>
-          </nav>
-        </div>
-      </header>
-
-      {/* ===== MAIN CONTENT ===== */}
-      <main className="max-w-6xl mx-auto py-16 px-6">
-        {/* Welcome Section */}
-        <motion.div
+        <motion.p
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="text-center mb-12"
+          transition={{ delay: 0.3, duration: 0.8 }}
+          className="text-lg text-gray-700 max-w-2xl mb-10"
         >
-          <h2 className="text-4xl font-bold text-blue-700 mb-3">
-            Welcome back, {user?.full_name || user?.username || "User"} 👋
-          </h2>
-          <p className="text-gray-600 text-lg">
-            Here’s a quick look at your plagiarism analysis activity.
-          </p>
+          Detect plagiarism with precision using semantic and contextual
+          similarity analysis. Upload your documents and get detailed reports
+          instantly.
+        </motion.p>
+
+        {/* ===== CALL TO ACTION ===== */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.6, duration: 0.7 }}
+          className="flex gap-4 flex-wrap justify-center"
+        >
+          {/* Dynamic Get Started Button */}
+          {/*<Link
+            to={token ? "/upload" : "/login"}
+            className="bg-blue-600 text-white px-8 py-3 rounded-lg shadow-md hover:bg-blue-700 transition-transform transform hover:scale-105"
+          >
+            Get Started
+          </Link>*/}
+
+          {/* Only show 'View Analysis' if logged in */}
+          
+            <Link
+              to="/analysis"
+              //className="border border-blue-600 text-blue-600 px-8 py-3 rounded-lg hover:bg-blue-50 transition-transform transform hover:scale-105"
+              className="bg-blue-600 text-white px-8 py-3 rounded-lg shadow-md hover:bg-blue-700 transition-transform transform hover:scale-105"
+            >
+              View Analysis List
+            </Link>
+          
         </motion.div>
 
-        {/* Quick Stats */}
+        {/* ===== FEATURE CARDS ===== */}
         <motion.div
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3, duration: 0.6 }}
-          className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-16"
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.4, duration: 1 }}
+          className="mt-24 grid sm:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl"
         >
-          <StatCard
-            title="Total Uploads"
-            value={stats.uploads || 8}
-            icon={<UploadCloud size={36} className="text-blue-600" />}
+          <FeatureCard
+            title="Deep Text Comparison"
+            desc="Our algorithm goes beyond keyword matching — it analyzes context, meaning, and sentence structure for accurate results."
+            icon="🔍"
           />
-          <StatCard
-            title="Completed Analyses"
-            value={stats.completed || 5}
-            icon={<FileText size={36} className="text-green-600" />}
+          <FeatureCard
+            title="Batch Document Analysis"
+            desc="Upload multiple documents simultaneously and compare them across large datasets with optimized performance."
+            icon="📂"
           />
-          <StatCard
-            title="Average Similarity"
-            value="23%"
-            icon={<BarChart2 size={36} className="text-indigo-600" />}
-          />
-        </motion.div>
-
-        {/* Action Shortcuts */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5, duration: 0.8 }}
-          className="grid sm:grid-cols-2 lg:grid-cols-3 gap-8"
-        >
-          <ActionCard
-            title="Upload New Document"
-            desc="Start a new plagiarism check using global or internal comparison."
-            link="/upload"
-            icon={<UploadCloud size={40} className="text-blue-600" />}
-          />
-          <ActionCard
-            title="View All Reports"
-            desc="Review your completed plagiarism analyses and download reports."
-            link="/analysis"
-            icon={<FileText size={40} className="text-indigo-600" />}
-          />
-          <ActionCard
-            title="Manage Profile"
-            desc="Update your details, change password, and manage account settings."
-            link="/profile"
-            icon={<User size={40} className="text-green-600" />}
+          <FeatureCard
+            title="Instant Reports"
+            desc="Get real-time similarity scores, match highlights, and downloadable detailed plagiarism reports."
+            icon="⚡"
           />
         </motion.div>
       </main>
 
       {/* ===== FOOTER ===== */}
-      <footer className="bg-white/70 backdrop-blur-md mt-20 py-6 text-center text-sm text-gray-700 border-t border-gray-200">
+      <footer className="bg-white/60 backdrop-blur-sm mt-16 py-6 text-center text-sm text-gray-700 border-t border-gray-200">
         <p>© {new Date().getFullYear()} Advanced Plagiarism Detector</p>
+        <p className="mt-1 text-gray-500">Built with ❤️ using React, Django & AI</p>
       </footer>
     </div>
   );
 }
 
-/* ===== STAT CARD ===== */
-function StatCard({ title, value, icon }) {
-  return (
-    <div className="bg-white/90 backdrop-blur-md rounded-xl shadow-md p-6 flex items-center space-x-4 border border-gray-100">
-      <div className="p-3 bg-blue-50 rounded-lg">{icon}</div>
-      <div>
-        <h4 className="text-gray-600 text-sm font-medium">{title}</h4>
-        <p className="text-2xl font-bold text-blue-700">{value}</p>
-      </div>
-    </div>
-  );
-}
-
-/* ===== ACTION CARD ===== */
-function ActionCard({ title, desc, link, icon }) {
+/* ===== FEATURE CARD COMPONENT ===== */
+function FeatureCard({ title, desc, icon }) {
   return (
     <motion.div
-      whileHover={{ scale: 1.04 }}
-      className="bg-white/90 backdrop-blur-md rounded-2xl shadow-lg p-8 text-center border border-gray-100 hover:shadow-xl transition-all"
+      whileHover={{ scale: 1.05 }}
+      className="bg-white/80 backdrop-blur-md p-8 rounded-2xl shadow hover:shadow-lg transition duration-300 text-left border border-gray-100"
     >
-      <div className="flex justify-center mb-4">{icon}</div>
-      <h3 className="text-lg font-semibold text-gray-800 mb-2">{title}</h3>
-      <p className="text-gray-600 text-sm mb-6">{desc}</p>
-      <Link
-        to={link}
-        className="text-blue-600 font-medium hover:underline hover:text-blue-700"
-      >
-        Go →
-      </Link>
+      <div className="text-4xl mb-4">{icon}</div>
+      <h3 className="text-xl font-semibold mb-2 text-gray-800">{title}</h3>
+      <p className="text-gray-600 text-sm">{desc}</p>
     </motion.div>
   );
 }

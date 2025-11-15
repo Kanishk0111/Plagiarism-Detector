@@ -1,23 +1,31 @@
+// frontend/src/App.js
 import React from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+} from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "react-query";
 import "./App.css";
 import { Toaster } from "react-hot-toast";
 
+// Protected route wrapper
+import ProtectedRoute from "./components/common/ProtectedRoutes.jsx";
 
-// Import components
-import Dashboard from "./pages/dashboard.jsx";
+// Components
 import Header from "./components/common/Header.jsx";
-import Home from "./pages/home";
+
+// Pages
+import Dashboard from "./pages/dashboard.jsx";
+import Home from "./pages/home.jsx";
 import Uploadpage from "./pages/upload.jsx";
-import Analysis from "./pages/analysis.jsx";
+import Analysis from "./pages/analysis.jsx";        // NEW COMBINED PAGE
 import Results from "./pages/results.jsx";
 import Login from "./pages/login.jsx";
 import Register from "./pages/register.jsx";
 import AnalysisList from "./pages/analysis-list.jsx";
 import UserProfile from "./pages/user-profile.jsx";
 
-// Create a query client for React Query
 const queryClient = new QueryClient();
 
 function App() {
@@ -25,36 +33,76 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <Router>
         <div className="min-h-screen bg-gray-50">
-          {/* 🔹 Global Header */}
+          {/* Global header */}
           <Header />
 
-          {/* 🔹 Main Page Content */}
+          {/* Routed content */}
           <main className="container mx-auto px-4 py-8">
             <Routes>
-              {/* 🏠 Home */}
+
+              {/* Public pages */}
               <Route path="/" element={<Home />} />
-
-              <Route path="/test-dashboard" element={<Dashboard />} />
-
-
-              {/* 📤 Upload Page */}
-              <Route path="/upload" element={<Uploadpage />} />
-
-              <Route path="/analysis" element={<AnalysisList />} />
-
-              {/* 🧠 Analysis (Progress/Status) */}
-              <Route path="/analysis/:analysisId" element={<Analysis />} />
-
-              {/* 📊 Results Page */}
-              <Route path="/results/:analysisId" element={<Results />} />
-
-              {/* 🔐 Auth Pages */}
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
 
-              <Route path="/profile" element={<UserProfile />} />
+              {/* Protected pages */}
+              <Route
+                path="/dashboard"
+                element={
+                  <ProtectedRoute>
+                    <Dashboard />
+                  </ProtectedRoute>
+                }
+              />
 
-              {/* 🧭 Fallback */}
+              <Route
+                path="/upload"
+                element={
+                  <ProtectedRoute>
+                    <Uploadpage />
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/analysis"
+                element={
+                  <ProtectedRoute>
+                    <AnalysisList />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/** 🔥 UPDATED: use /analysis/:id so it matches analysis.jsx */}
+              <Route
+                path="/analysis/:id"
+                element={
+                  <ProtectedRoute>
+                    <Analysis />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/** If results page is still needed */}
+              <Route
+                path="/results/:id"
+                element={
+                  <ProtectedRoute>
+                    <Results />
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/profile"
+                element={
+                  <ProtectedRoute>
+                    <UserProfile />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* 404 fallback */}
               <Route
                 path="*"
                 element={
@@ -69,10 +117,8 @@ function App() {
                 }
               />
             </Routes>
-            
           </main>
 
-          {/* 🔔 Toast Notifications */}
           <Toaster position="top-right" reverseOrder={false} />
         </div>
       </Router>
