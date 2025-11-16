@@ -1,14 +1,23 @@
 import pytest
+import sys, os
+sys.path.append(os.path.dirname(os.path.dirname(__file__)))
+
+import pytest
 import time
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 import io
-import sys, os
-sys.path.append(os.path.dirname(os.path.dirname(__file__)))
+
 from app.main import app
 from app.database import get_db
 from app.models.base import Base
+def dump_resp(resp):
+    try:
+        print("STATUS:", resp.status_code)
+        print("JSON:", resp.json())
+    except Exception:
+        print("TEXT:", resp.text)
 
 # Test database setup
 SQLALCHEMY_DATABASE_URL = "sqlite:///./test_analysis.db"
@@ -39,96 +48,88 @@ def auth_token(client):
     client.post(
         "/api/v1/auth/register",
         json={
-            "email": "kk@example.com",
-            "username": "kkuser",
-            "password": "TestPas123"
+            "email": "test@example.com",
+            "username": "testuser",
+            "password": "TestPass123"
         }
     )
     
     # Login
     response = client.post(
         "/api/v1/auth/login",
-        data={"username": "kkuser", "password": "TestPas123"}
+        data={"username": "testuser", "password": "TestPass123"}
     )
     return response.json()["access_token"]
 
 @pytest.fixture
 def uploaded_documents(client, auth_token):
-    """Upload test documents and wait for processing"""
+    """Upload test documents and simulate full background processing."""
+
+    from app.models.document import Document, DocumentStatus
+    from app.services.text_preprocessor import TextPreprocessor
+    from app.database import SessionLocal
+
     documents = []
-    
-    def wait_for_document_processing(doc_id, max_wait=10):
-        """Wait for document to be processed"""
-        start_time = time.time()
-        while time.time() - start_time < max_wait:
-            response = client.get(
-                f"/api/v1/documents/{doc_id}",
-                headers={"Authorization": f"Bearer {auth_token}"}
-            )
-            if response.status_code == 200:
-                status = response.json().get("status")
-                if status == "completed":
-                    return True
-                elif status == "failed":
-                    print(f"❌ Document {doc_id} processing failed")
-                    return False
-            time.sleep(5)
-        print(f"⏱️ Timeout waiting for document {doc_id}")
-        return False
-    
-    # Document 1: Original
-    content1 = b"Machine learning is a subset of artificial intelligence that enables computers to learn from data"
-    files1 = {"file": ("doc1.txt", io.BytesIO(content1), "text/plain")}
-    response1 = client.post(
-        "/api/v1/documents/upload",
-        files=files1,
-        data={"title": "Document 1"},
-        headers={"Authorization": f"Bearer {auth_token}"}
-    )
-    doc1_id = response1.json()["document"]["id"]
-    print(f"✅ Uploaded Document 1 with ID {doc1_id}")
-    
-    # Document 2: Similar
-    content2 = b"Machine learning is part of artificial intelligence and it allows computers to learn from data"
-    files2 = {"file": ("doc2.txt", io.BytesIO(content2), "text/plain")}
-    response2 = client.post(
-        "/api/v1/documents/upload",
-        files=files2,
-        data={"title": "Document 2"},
-        headers={"Authorization": f"Bearer {auth_token}"}
-    )
-    doc2_id = response2.json()["document"]["id"]
-    print(f"✅ Uploaded Document 2 with ID {doc2_id}")
-    
-    # Document 3: Different
-    content3 = b"Python is a high level programming language used for web development and data science applications"
-    files3 = {"file": ("doc3.txt", io.BytesIO(content3), "text/plain")}
-    response3 = client.post(
-        "/api/v1/documents/upload",
-        files=files3,
-        data={"title": "Document 3"},
-        headers={"Authorization": f"Bearer {auth_token}"}
-    )
-    doc3_id = response3.json()["document"]["id"]
-    print(f"✅ Uploaded Document 3 with ID {doc3_id}")
-    
-    # Wait for all documents to be processed
-    print("⏳ Waiting for document processing...")
-    all_processed = True
-    
-    for doc_id in [doc1_id, doc2_id, doc3_id]:
-        if wait_for_document_processing(doc_id):
-            print(f"✓ Document {doc_id} processed successfully")
-            documents.append(doc_id)
-        else:
-            print(f"✗ Document {doc_id} processing failed or timed out")
-            all_processed = False
-    
-    if not all_processed:
-        pytest.skip("Document processing failed, skipping analysis tests")
-    
-    print(f"✅ All {len(documents)} documents ready for analysis")
+    preprocessor = TextPreprocessor()
+
+    def upload_and_process(content, filename, title):
+        files = {"file": (filename, io.BytesIO(content), "text/plain")}
+        
+        # Upload
+        resp = client.post(
+            "/api/v1/documents/upload",
+            files=files,
+            data={"title": title},
+            headers={"Authorization": f"Bearer {auth_token}"}
+        )
+
+        assert resp.status_code in (200, 201)
+        doc_id = resp.json()["document"]["id"]
+
+        # SIMULATE BACKGROUND PROCESSING
+        db = SessionLocal()
+        doc = db.query(Document).get(doc_id)
+
+        raw_text = content.decode()
+        processed_text = preprocessor.preprocess_for_similarity(raw_text)
+
+        # EXACTLY mimic document_parser + document_crud.update_content
+        doc.text = raw_text
+        doc.processed_text = processed_text
+        doc.preview_text = raw_text[:500]
+
+        doc.word_count = len(raw_text.split())
+        doc.character_count = len(raw_text)
+        doc.sentence_count = raw_text.count(".")
+        doc.paragraph_count = raw_text.count("\n") + 1
+
+        # Must use correct enum, NOT string
+        doc.status = DocumentStatus.COMPLETED  
+
+        db.add(doc)
+        db.commit()
+        db.close()
+
+        return doc_id
+
+    documents.append(upload_and_process(
+        b"Machine learning is a subset of artificial intelligence",
+        "doc1.txt",
+        "Document 1"
+    ))
+    documents.append(upload_and_process(
+        b"Machine learning is part of AI and uses algorithms",
+        "doc2.txt",
+        "Document 2"
+    ))
+    documents.append(upload_and_process(
+        b"Python is a programming language used for web development",
+        "doc3.txt",
+        "Document 3"
+    ))
+
     return documents
+
 
 # ===============================
 # ANALYSIS CREATION TESTS
@@ -149,7 +150,9 @@ def test_create_analysis_success(client, auth_token, uploaded_documents):
         json=request_data,
         headers={"Authorization": f"Bearer {auth_token}"}
     )
-    
+    if response.status_code >= 400:
+        dump_resp(response)
+
     assert response.status_code == 201
     data = response.json()
     
@@ -202,7 +205,9 @@ def test_create_analysis_with_corpus(client, auth_token, uploaded_documents):
         json=request_data,
         headers={"Authorization": f"Bearer {auth_token}"}
     )
-    
+    if response.status_code >= 400:
+        dump_resp(response)
+
     assert response.status_code == 201
     data = response.json()
     assert data["algorithm"] == "hybrid"
@@ -230,6 +235,9 @@ def test_get_analyses(client, auth_token, uploaded_documents):
         "/api/v1/analysis/",
         headers={"Authorization": f"Bearer {auth_token}"}
     )
+    if response.status_code >= 400:
+        dump_resp(response)
+
     
     assert response.status_code == 200
     data = response.json()
@@ -253,13 +261,16 @@ def test_get_analysis_by_id(client, auth_token, uploaded_documents):
     analysis_id = create_response.json()["id"]
     
     # Wait for processing
-    time.sleep(5)
+    time.sleep(3)
     
     # Get analysis details
     response = client.get(
         f"/api/v1/analysis/{analysis_id}",
         headers={"Authorization": f"Bearer {auth_token}"}
     )
+    if response.status_code >= 400:
+        dump_resp(response)
+
     
     assert response.status_code == 200
     data = response.json()
@@ -300,14 +311,16 @@ def test_get_analysis_matches(client, auth_token, uploaded_documents):
     analysis_id = create_response.json()["id"]
     
     # Wait for processing
-    time.sleep(5)
+    time.sleep(3)
     
     # Get matches
     response = client.get(
         f"/api/v1/analysis/{analysis_id}/matches",
         headers={"Authorization": f"Bearer {auth_token}"}
     )
-    
+    if response.status_code >= 400:
+        dump_resp(response)
+
     assert response.status_code == 200
     data = response.json()
     
@@ -331,14 +344,16 @@ def test_get_matches_with_filter(client, auth_token, uploaded_documents):
     analysis_id = create_response.json()["id"]
     
     # Wait for processing
-    time.sleep(5)
+    time.sleep(3)
     
     # Get matches with filter
     response = client.get(
         f"/api/v1/analysis/{analysis_id}/matches?min_score=30.0",
         headers={"Authorization": f"Bearer {auth_token}"}
     )
-    
+    if response.status_code >= 400:
+        dump_resp(response)
+
     assert response.status_code == 200
     data = response.json()
     
@@ -365,7 +380,7 @@ def test_quick_compare_success(client, auth_token, uploaded_documents):
     )
     
     # Wait for documents to be processed
-    time.sleep(5)
+    time.sleep(2)
     
     if response.status_code == 400:
         # Documents might not be processed yet
@@ -414,14 +429,16 @@ def test_rerun_analysis(client, auth_token, uploaded_documents):
     analysis_id = create_response.json()["id"]
     
     # Wait for initial processing
-    time.sleep(5)
+    time.sleep(2)
     
     # Rerun analysis
     response = client.post(
         f"/api/v1/analysis/{analysis_id}/rerun",
         headers={"Authorization": f"Bearer {auth_token}"}
     )
-    
+    if response.status_code >= 400:
+        dump_resp(response)
+
     assert response.status_code == 200
     assert "rerun scheduled" in response.json()["message"].lower()
     print("✅ Rerun analysis test passed")
@@ -445,7 +462,9 @@ def test_delete_analysis(client, auth_token, uploaded_documents):
         f"/api/v1/analysis/{analysis_id}",
         headers={"Authorization": f"Bearer {auth_token}"}
     )
-    
+    if response.status_code >= 400:
+        dump_resp(response)
+
     assert response.status_code == 200
     assert "deleted successfully" in response.json()["message"].lower()
     
@@ -476,7 +495,9 @@ def test_tfidf_algorithm(client, auth_token, uploaded_documents):
         json=request_data,
         headers={"Authorization": f"Bearer {auth_token}"}
     )
-    
+    if response.status_code >= 400:
+        dump_resp(response)
+
     assert response.status_code == 201
     assert response.json()["algorithm"] == "tfidf_cosine"
     print("✅ TF-IDF algorithm test passed")
@@ -497,7 +518,9 @@ def test_ngram_algorithm(client, auth_token, uploaded_documents):
         json=request_data,
         headers={"Authorization": f"Bearer {auth_token}"}
     )
-    
+    if response.status_code >= 400:
+        dump_resp(response)
+
     assert response.status_code == 201
     assert response.json()["algorithm"] == "ngram"
     print("✅ N-gram algorithm test passed")
@@ -518,7 +541,9 @@ def test_hybrid_algorithm(client, auth_token, uploaded_documents):
         json=request_data,
         headers={"Authorization": f"Bearer {auth_token}"}
     )
-    
+    if response.status_code >= 400:
+        dump_resp(response)
+
     assert response.status_code == 201
     assert response.json()["algorithm"] == "hybrid"
     print("✅ Hybrid algorithm test passed")
@@ -543,7 +568,9 @@ def test_full_analysis_workflow(client, auth_token, uploaded_documents):
         json=request_data,
         headers={"Authorization": f"Bearer {auth_token}"}
     )
-    
+    if create_response.status_code >= 400:
+        dump_resp(create_response)
+
     assert create_response.status_code == 201
     analysis_id = create_response.json()["id"]
     
@@ -607,7 +634,9 @@ def test_multiple_analyses(client, auth_token, uploaded_documents):
         "/api/v1/analysis/",
         headers={"Authorization": f"Bearer {auth_token}"}
     )
-    
+    if list_response.status_code >= 400:
+        dump_resp(list_response)
+
     assert list_response.status_code == 200
     assert len(list_response.json()) >= 3
     print("✅ Multiple analyses test passed")

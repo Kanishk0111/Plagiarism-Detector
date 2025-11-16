@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from pydantic import BaseModel, Field
-
+import logging
+logger = logging.getLogger(__name__)
 from app.database import get_db
 from app.services.batch_analysis_service import BatchAnalysisService
 from app.services.similarity import SimilarityConfig

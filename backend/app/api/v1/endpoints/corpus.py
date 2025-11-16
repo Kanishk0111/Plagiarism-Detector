@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 from pydantic import BaseModel, Field
 import io
-
+import logging
+logger = logging.getLogger(__name__)
 from app.database import get_db
 from app.crud import corpus_crud
 from app.services.corpus_service import CorpusService

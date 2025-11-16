@@ -139,9 +139,18 @@ class SimilarityCalculator:
         target_text: str
     ) -> SimilarityResult:
         """Calculate TF-IDF + Cosine similarity"""
+         # 🔥 Fix #1: Ensure TF-IDF is fitted before using it
+        if not self.tfidf_vectorizer.fitted:
+            logger.warning("TF-IDF vectorizer was not fitted — fitting now on source+target text.")
+            self.tfidf_vectorizer.fit([source_text, target_text])
+
+        # 🔥 Fix #2: If vocabulary is empty, raise meaningful error
+        if self.tfidf_vectorizer.num_features == 0:
+            raise ValueError("TF-IDF vocabulary is empty. Input text has no valid tokens.")
+
         # Vectorize texts
         vectors = self.tfidf_vectorizer.transform([source_text, target_text])
-        
+            
         # Calculate cosine similarity
         similarity = self.cosine_similarity.calculate(vectors[0], vectors[1])
         
