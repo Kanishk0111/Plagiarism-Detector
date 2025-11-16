@@ -20,6 +20,7 @@ from app.core.config import settings
 from app.utils.nltk_setup import ensure_nltk_data
 from app.api.v1.endpoints.auth import router as auth_router
 from app.api.v1.api import api_router
+from app.api.v1.endpoints.batch_analysis import router as batch_router
 
 # Make sure NLTK data exists
 ensure_nltk_data()
@@ -174,6 +175,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 # ======================================================
 app.include_router(auth_router, prefix="/api/v1", tags=["Authentication"])
 app.include_router(api_router, prefix=settings.API_V1_STR)
+app.include_router(batch_router, prefix="/api/v1/batch", tags=["Batch Analysis"])  # ✅ ADD THIS
 
 @app.get("/health", tags=["Health"])
 async def health_check():

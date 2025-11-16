@@ -1,14 +1,11 @@
 import pytest
 import sys, os
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
-
-import pytest
 import time
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 import io
-
 from app.main import app
 from app.database import get_db
 from app.models.base import Base
@@ -24,14 +21,24 @@ SQLALCHEMY_DATABASE_URL = "sqlite:///./test_analysis.db"
 engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-def override_get_db():
-    try:
-        db = TestingSessionLocal()
-        yield db
-    finally:
-        db.close()
+@pytest.fixture(scope="session", autouse=True)
+def override_db():
+    from app.api.dependencies import get_db
 
-app.dependency_overrides[get_db] = override_get_db
+    def _get_test_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = _get_test_db
+    yield
+    app.dependency_overrides.clear()
+
+db = TestingSessionLocal()
+
+#app.dependency_overrides[get_db] = override_get_db
 
 @pytest.fixture(scope="function")
 def client():
@@ -63,19 +70,15 @@ def auth_token(client):
 
 @pytest.fixture
 def uploaded_documents(client, auth_token):
-    """Upload test documents and simulate full background processing."""
-
     from app.models.document import Document, DocumentStatus
     from app.services.text_preprocessor import TextPreprocessor
-    from app.database import SessionLocal
 
     documents = []
     preprocessor = TextPreprocessor()
 
     def upload_and_process(content, filename, title):
         files = {"file": (filename, io.BytesIO(content), "text/plain")}
-        
-        # Upload
+
         resp = client.post(
             "/api/v1/documents/upload",
             files=files,
@@ -86,27 +89,24 @@ def uploaded_documents(client, auth_token):
         assert resp.status_code in (200, 201)
         doc_id = resp.json()["document"]["id"]
 
-        # SIMULATE BACKGROUND PROCESSING
-        db = SessionLocal()
-        doc = db.query(Document).get(doc_id)
+        # Use test DB (IMPORTANT)
+        db = TestingSessionLocal()
+        doc = db.query(Document).filter(Document.id == doc_id).first()
+
+        assert doc is not None, f"Document {doc_id} not found in TEST DB"
 
         raw_text = content.decode()
-        processed_text = preprocessor.preprocess_for_similarity(raw_text)
+        processed = preprocessor.preprocess_for_similarity(raw_text)
 
-        # EXACTLY mimic document_parser + document_crud.update_content
         doc.text = raw_text
-        doc.processed_text = processed_text
+        doc.processed_text = processed
         doc.preview_text = raw_text[:500]
-
         doc.word_count = len(raw_text.split())
         doc.character_count = len(raw_text)
         doc.sentence_count = raw_text.count(".")
         doc.paragraph_count = raw_text.count("\n") + 1
+        doc.status = DocumentStatus.COMPLETED
 
-        # Must use correct enum, NOT string
-        doc.status = DocumentStatus.COMPLETED  
-
-        db.add(doc)
         db.commit()
         db.close()
 
@@ -114,21 +114,21 @@ def uploaded_documents(client, auth_token):
 
     documents.append(upload_and_process(
         b"Machine learning is a subset of artificial intelligence",
-        "doc1.txt",
-        "Document 1"
+        "doc1.txt", "Document 1"
     ))
+
     documents.append(upload_and_process(
         b"Machine learning is part of AI and uses algorithms",
-        "doc2.txt",
-        "Document 2"
+        "doc2.txt", "Document 2"
     ))
+
     documents.append(upload_and_process(
         b"Python is a programming language used for web development",
-        "doc3.txt",
-        "Document 3"
+        "doc3.txt", "Document 3"
     ))
 
     return documents
+
 
 
 # ===============================

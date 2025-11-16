@@ -26,10 +26,22 @@ app.dependency_overrides[get_db] = override_get_db
 @pytest.fixture(scope="function")
 def client():
     """Create test client with fresh database"""
+
+    # IMPORT ALL MODELS so SQLAlchemy can register tables
+    from app.models.document import Document
+    from app.models.analysis import Analysis
+    from app.models.user import User
+    from app.models.corpus import CorpusDocument
+    from app.models.similarity_match import SimilarityMatch
+
+    # Now create tables
     Base.metadata.create_all(bind=engine)
+
     with TestClient(app) as c:
         yield c
+
     Base.metadata.drop_all(bind=engine)
+
 
 @pytest.fixture
 def admin_token(client):
@@ -61,12 +73,20 @@ def corpus_service():
 
 @pytest.fixture
 def db_session():
-    """Create database session"""
+    from app.models.document import Document
+    from app.models.analysis import Analysis
+    from app.models.user import User
+    from app.models.corpus import CorpusDocument
+    from app.models.similarity_match import SimilarityMatch
+
+    Base.metadata.create_all(bind=engine)
+
     db = TestingSessionLocal()
     try:
         yield db
     finally:
         db.close()
+        Base.metadata.drop_all(bind=engine)
 
 # ===============================
 # CORPUS SERVICE TESTS

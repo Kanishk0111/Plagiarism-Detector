@@ -60,14 +60,19 @@ class TFIDFVectorizer:
             for w in words:
                 doc_frequencies[w] += 1
 
-        # Apply DF thresholds
-        min_count = max(1, self.min_df)  # ensure valid lower bound
-        max_count = int(self.max_df * n_docs)
+        # Special case: if only 1 document, skip DF filtering
+        if n_docs == 1:
+            filtered_words = set(doc_frequencies.keys())
+        else:
+            # Apply DF thresholds
+            min_count = max(1, self.min_df)
+            max_count = max(1, int(self.max_df * n_docs))
 
-        filtered_words = {
-            word for word, count in doc_frequencies.items()
-            if min_count <= count <= max_count
-        }
+            filtered_words = {
+                word for word, count in doc_frequencies.items()
+                if min_count <= count <= max_count
+            }
+
 
         # If no features remain, raise a meaningful error
         if not filtered_words:
