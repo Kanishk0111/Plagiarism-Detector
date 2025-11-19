@@ -1,124 +1,124 @@
 Folder PATH listing for volume OS
 Volume serial number is 44AF-1405
 C:.
-¦   .DS_Store
-¦   .env.example
-¦   alembic.ini
-¦   Dockerfile
-¦   requirements.txt
-¦   run.py
-¦   structure.txt
-¦   test.py
-¦   
+ï¿½   .DS_Store
+ï¿½   .env.example
+ï¿½   alembic.ini
+ï¿½   Dockerfile
+ï¿½   requirements.txt
+ï¿½   run.py
+ï¿½   structure.txt
+ï¿½   test.py
+ï¿½   
 +---app
-¦   ¦   database.py
-¦   ¦   main.py
-¦   ¦   __init__.py
-¦   ¦   
-¦   +---api
-¦   ¦   ¦   auth.py
-¦   ¦   ¦   dependencies.py
-¦   ¦   ¦   __init__.py
-¦   ¦   ¦   
-¦   ¦   +---routes
-¦   ¦   ¦       __init__.py
-¦   ¦   ¦       
-¦   ¦   +---v1
-¦   ¦   ¦   ¦   api.py
-¦   ¦   ¦   ¦   
-¦   ¦   ¦   +---endpoints
-¦   ¦   ¦   ¦   ¦   analysis.py
-¦   ¦   ¦   ¦   ¦   auth.py
-¦   ¦   ¦   ¦   ¦   corpus.py
-¦   ¦   ¦   ¦   ¦   documents.py
-¦   ¦   ¦   ¦   ¦   plagiarism.py
-¦   ¦   ¦   ¦   ¦   reports.py
-¦   ¦   ¦   ¦   ¦   users.py
-¦   ¦   ¦   ¦   ¦   
-¦   ¦   ¦   ¦   +---__pycache__
-¦   ¦   ¦   ¦           analysis.cpython-313.pyc
-¦   ¦   ¦   ¦           auth.cpython-313.pyc
-¦   ¦   ¦   ¦           corpus.cpython-313.pyc
-¦   ¦   ¦   ¦           documents.cpython-313.pyc
-¦   ¦   ¦   ¦           plagiarism.cpython-313.pyc
-¦   ¦   ¦   ¦           reports.cpython-313.pyc
-¦   ¦   ¦   ¦           users.cpython-313.pyc
-¦   ¦   ¦   ¦           
-¦   ¦   ¦   +---__pycache__
-¦   ¦   ¦           api.cpython-313.pyc
-¦   ¦   ¦           
-¦   ¦   +---__pycache__
-¦   ¦           dependencies.cpython-313.pyc
-¦   ¦           __init__.cpython-313.pyc
-¦   ¦           
-¦   +---core
-¦   ¦   ¦   config.py
-¦   ¦   ¦   security.py
-¦   ¦   ¦   
-¦   ¦   +---__pycache__
-¦   ¦           config.cpython-313.pyc
-¦   ¦           security.cpython-313.pyc
-¦   ¦           
-¦   +---crud
-¦   ¦   ¦   analysis.py
-¦   ¦   ¦   base.py
-¦   ¦   ¦   corpus.py
-¦   ¦   ¦   document.py
-¦   ¦   ¦   plagiarism_result.py
-¦   ¦   ¦   similarity_match.py
-¦   ¦   ¦   test_crud.py
-¦   ¦   ¦   user.py
-¦   ¦   ¦   __init__.py
-¦   ¦   ¦   
-¦   ¦   +---__pycache__
-¦   ¦           analysis.cpython-313.pyc
-¦   ¦           base.cpython-313.pyc
-¦   ¦           corpus.cpython-313.pyc
-¦   ¦           document.cpython-313.pyc
-¦   ¦           similarity_match.cpython-313.pyc
-¦   ¦           user.cpython-313.pyc
-¦   ¦           __init__.cpython-313.pyc
-¦   ¦           
-¦   +---models
-¦   ¦   ¦   analysis.py
-¦   ¦   ¦   base.py
-¦   ¦   ¦   corpus.py
-¦   ¦   ¦   document.py
-¦   ¦   ¦   plagiarism_result.py
-¦   ¦   ¦   schemas.py
-¦   ¦   ¦   similarity_match.py
-¦   ¦   ¦   user.py
-¦   ¦   ¦   __init__.py
-¦   ¦   ¦   
-¦   ¦   +---__pycache__
-¦   ¦           analysis.cpython-313.pyc
-¦   ¦           base.cpython-313.pyc
-¦   ¦           corpus.cpython-313.pyc
-¦   ¦           document.cpython-313.pyc
-¦   ¦           similarity_match.cpython-313.pyc
-¦   ¦           user.cpython-313.pyc
-¦   ¦           __init__.cpython-313.pyc
-¦   ¦           
-¦   +---schemas
-¦   ¦   ¦   auth.py
-¦   ¦   ¦   document.py
-¦   ¦   ¦   
-¦   ¦   +---__pycache__
-¦   ¦           auth.cpython-313.pyc
-¦   ¦           document.cpython-313.pyc
-¦   ¦           
-¦   +---services
-¦   ¦       __init__.py
-¦   ¦       
-¦   +---__pycache__
-¦           database.cpython-313.pyc
-¦           main.cpython-313.pyc
-¦           __init__.cpython-313.pyc
-¦           
+ï¿½   ï¿½   database.py
+ï¿½   ï¿½   main.py
+ï¿½   ï¿½   __init__.py
+ï¿½   ï¿½   
+ï¿½   +---api
+ï¿½   ï¿½   ï¿½   auth.py
+ï¿½   ï¿½   ï¿½   dependencies.py
+ï¿½   ï¿½   ï¿½   __init__.py
+ï¿½   ï¿½   ï¿½   
+ï¿½   ï¿½   +---routes
+ï¿½   ï¿½   ï¿½       __init__.py
+ï¿½   ï¿½   ï¿½       
+ï¿½   ï¿½   +---v1
+ï¿½   ï¿½   ï¿½   ï¿½   api.py
+ï¿½   ï¿½   ï¿½   ï¿½   
+ï¿½   ï¿½   ï¿½   +---endpoints
+ï¿½   ï¿½   ï¿½   ï¿½   ï¿½   analysis.py
+ï¿½   ï¿½   ï¿½   ï¿½   ï¿½   auth.py
+ï¿½   ï¿½   ï¿½   ï¿½   ï¿½   corpus.py
+ï¿½   ï¿½   ï¿½   ï¿½   ï¿½   documents.py
+ï¿½   ï¿½   ï¿½   ï¿½   ï¿½   plagiarism.py
+ï¿½   ï¿½   ï¿½   ï¿½   ï¿½   reports.py
+ï¿½   ï¿½   ï¿½   ï¿½   ï¿½   users.py
+ï¿½   ï¿½   ï¿½   ï¿½   ï¿½   batch_analysis.py
+ï¿½   ï¿½   ï¿½   ï¿½   +---__pycache__
+ï¿½   ï¿½   ï¿½   ï¿½           analysis.cpython-313.pyc
+ï¿½   ï¿½   ï¿½   ï¿½           auth.cpython-313.pyc
+ï¿½   ï¿½   ï¿½   ï¿½           corpus.cpython-313.pyc
+ï¿½   ï¿½   ï¿½   ï¿½           documents.cpython-313.pyc
+ï¿½   ï¿½   ï¿½   ï¿½           plagiarism.cpython-313.pyc
+ï¿½   ï¿½   ï¿½   ï¿½           reports.cpython-313.pyc
+ï¿½   ï¿½   ï¿½   ï¿½           users.cpython-313.pyc
+ï¿½   ï¿½   ï¿½   ï¿½           
+ï¿½   ï¿½   ï¿½   +---__pycache__
+ï¿½   ï¿½   ï¿½           api.cpython-313.pyc
+ï¿½   ï¿½   ï¿½           
+ï¿½   ï¿½   +---__pycache__
+ï¿½   ï¿½           dependencies.cpython-313.pyc
+ï¿½   ï¿½           __init__.cpython-313.pyc
+ï¿½   ï¿½           
+ï¿½   +---core
+ï¿½   ï¿½   ï¿½   config.py
+ï¿½   ï¿½   ï¿½   security.py
+ï¿½   ï¿½   ï¿½   
+ï¿½   ï¿½   +---__pycache__
+ï¿½   ï¿½           config.cpython-313.pyc
+ï¿½   ï¿½           security.cpython-313.pyc
+ï¿½   ï¿½           
+ï¿½   +---crud
+ï¿½   ï¿½   ï¿½   analysis.py
+ï¿½   ï¿½   ï¿½   base.py
+ï¿½   ï¿½   ï¿½   corpus.py
+ï¿½   ï¿½   ï¿½   document.py
+ï¿½   ï¿½   ï¿½   plagiarism_result.py
+ï¿½   ï¿½   ï¿½   similarity_match.py
+ï¿½   ï¿½   ï¿½   test_crud.py
+ï¿½   ï¿½   ï¿½   user.py
+ï¿½   ï¿½   ï¿½   __init__.py
+ï¿½   ï¿½   ï¿½   
+ï¿½   ï¿½   +---__pycache__
+ï¿½   ï¿½           analysis.cpython-313.pyc
+ï¿½   ï¿½           base.cpython-313.pyc
+ï¿½   ï¿½           corpus.cpython-313.pyc
+ï¿½   ï¿½           document.cpython-313.pyc
+ï¿½   ï¿½           similarity_match.cpython-313.pyc
+ï¿½   ï¿½           user.cpython-313.pyc
+ï¿½   ï¿½           __init__.cpython-313.pyc
+ï¿½   ï¿½           
+ï¿½   +---models
+ï¿½   ï¿½   ï¿½   analysis.py
+ï¿½   ï¿½   ï¿½   base.py
+ï¿½   ï¿½   ï¿½   corpus.py
+ï¿½   ï¿½   ï¿½   document.py
+ï¿½   ï¿½   ï¿½   plagiarism_result.py
+ï¿½   ï¿½   ï¿½   schemas.py
+ï¿½   ï¿½   ï¿½   similarity_match.py
+ï¿½   ï¿½   ï¿½   user.py
+ï¿½   ï¿½   ï¿½   __init__.py
+ï¿½   ï¿½   ï¿½   
+ï¿½   ï¿½   +---__pycache__
+ï¿½   ï¿½           analysis.cpython-313.pyc
+ï¿½   ï¿½           base.cpython-313.pyc
+ï¿½   ï¿½           corpus.cpython-313.pyc
+ï¿½   ï¿½           document.cpython-313.pyc
+ï¿½   ï¿½           similarity_match.cpython-313.pyc
+ï¿½   ï¿½           user.cpython-313.pyc
+ï¿½   ï¿½           __init__.cpython-313.pyc
+ï¿½   ï¿½           
+ï¿½   +---schemas
+ï¿½   ï¿½   ï¿½   auth.py
+ï¿½   ï¿½   ï¿½   document.py
+ï¿½   ï¿½   ï¿½   
+ï¿½   ï¿½   +---__pycache__
+ï¿½   ï¿½           auth.cpython-313.pyc
+ï¿½   ï¿½           document.cpython-313.pyc
+ï¿½   ï¿½           
+ï¿½   +---services
+ï¿½   ï¿½       __init__.py
+ï¿½   ï¿½       
+ï¿½   +---__pycache__
+ï¿½           database.cpython-313.pyc
+ï¿½           main.cpython-313.pyc
+ï¿½           __init__.cpython-313.pyc
+ï¿½           
 +---config
-¦       database.py
-¦       settings.py
-¦       
+ï¿½       database.py
+ï¿½       settings.py
+ï¿½       
 +---tests
         test_api.py
         test_auth.py

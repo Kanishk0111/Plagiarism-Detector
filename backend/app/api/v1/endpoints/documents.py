@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File,
 from sqlalchemy.orm import Session
 from typing import List, Optional
 import os
-
+from .batch_analysis import run_batch_analysis_background
 from app.database import get_db
 from app.crud import document_crud, user_crud
 from app.models.document import DocumentType, DocumentStatus
@@ -19,6 +19,18 @@ file_handler = FileHandler()
 document_parser = DocumentParser(max_file_size=settings.MAX_FILE_SIZE)
 text_preprocessor = TextPreprocessor()
 
+def wait_until_documents_processed(document_ids):
+    from time import sleep
+    from app.database import SessionLocal
+    db = SessionLocal()
+    try:
+        while True:
+            docs = [document_crud.get(db, doc_id) for doc_id in document_ids]
+            if all(doc and doc.status == DocumentStatus.COMPLETED for doc in docs):
+                return True
+            sleep(1)  # check every second
+    finally:
+        db.close()
 
 def process_document_background(document_id: int, file_path: str):
     """
@@ -90,6 +102,37 @@ def process_document_background(document_id: int, file_path: str):
     finally:
         db.close()
 
+def auto_process_batch_after_upload(batch_id, document_ids, user_id):
+    from app.services.similarity import SimilarityConfig
+    from app.database import SessionLocal
+    import time
+
+    # WAIT until all documents finish processing
+    db = SessionLocal()
+    try:
+        while True:
+            docs = [document_crud.get(db, doc_id) for doc_id in document_ids]
+            if all(doc.status == DocumentStatus.COMPLETED for doc in docs):
+                break
+            time.sleep(1)
+    finally:
+        db.close()
+
+    # Now run batch analysis
+    config = SimilarityConfig(
+        algorithm="tfidf_cosine",
+        threshold=50.0,
+        ngram_size=3
+    )
+
+    run_batch_analysis_background(
+        batch_id,
+        document_ids,
+        config,
+        user_id,
+        4,      # max_workers
+        True    # save_results
+    )
 
 @router.post("/upload", status_code=status.HTTP_201_CREATED)
 async def upload_document(
@@ -213,35 +256,33 @@ async def upload_multiple_documents(
     db: Session = Depends(get_db)
 ):
     """
-    Upload multiple documents at once
-    
-    **Parameters:**
-    - **files**: List of document files (max 10 at once)
-    
-    **Returns:**
-    - List of uploaded documents with their statuses
+    Upload multiple documents and automatically start batch analysis.
     """
-    if len(files) > 10:
+
+    if len(files) > 70:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Maximum 10 files can be uploaded at once"
+            detail="Maximum 70 files can be uploaded at once"
         )
-    
+
+    from app.services.similarity import SimilarityConfig
+    from datetime import datetime
+    from app.crud import document_crud
+
     results = []
     errors = []
-    
+    document_ids = []
+
+    # STEP 1: Upload documents
     for file in files:
         try:
-            # Validate and save file
             file_path, secure_filename, file_hash, file_size = file_handler.save_upload(
                 file.file,
                 file.filename
             )
-            
-            # Determine file type
-            file_extension = os.path.splitext(file.filename)[1][1:].lower()
-            
-            # Create document record
+
+            file_ext = os.path.splitext(file.filename)[1][1:].lower()
+
             document = document_crud.create_document(
                 db=db,
                 user_id=current_user.id,
@@ -249,46 +290,69 @@ async def upload_multiple_documents(
                 original_filename=file.filename,
                 file_path=file_path,
                 file_size=file_size,
-                file_type=DocumentType(file_extension),
+                file_type=DocumentType(file_ext),
                 title=file.filename
             )
-            
+
             document.file_hash = file_hash
             db.commit()
             db.refresh(document)
-            
-            # Schedule background processing
+
+            document_ids.append(document.id)
+
             if background_tasks:
                 background_tasks.add_task(
                     process_document_background,
                     document.id,
                     file_path
                 )
-            
+
             results.append({
                 "filename": file.filename,
                 "document_id": document.id,
-                "status": "uploaded",
-                "message": "Processing"
+                "status": "uploaded"
             })
-            
-        except FileValidationError as e:
-            errors.append({
-                "filename": file.filename,
-                "error": str(e)
-            })
+
         except Exception as e:
-            logger.error(f"Failed to upload {file.filename}: {e}")
-            errors.append({
-                "filename": file.filename,
-                "error": "Upload failed"
-            })
-    
+            errors.append({"filename": file.filename, "error": str(e)})
+
+    # STEP 2: Auto-create batch ID
+    import uuid
+    batch_id = str(uuid.uuid4())
+
+    # Initialize batch status before starting analysis
+    from app.api.v1.endpoints.batch_analysis import batch_status_store
+    batch_status_store[batch_id] = {
+        "status": "pending",
+        "progress": 0,
+        "total": len(document_ids),
+        "completed": 0
+    }
+
+    # STEP 3: Build analysis config (same default values as your BatchAnalysisRequest)
+    config = SimilarityConfig(
+        algorithm="tfidf_cosine",
+        threshold=50.0,
+        ngram_size=3
+    )
+
+    # STEP 4: Start background batch analysis
+    if background_tasks:
+        background_tasks.add_task(
+            auto_process_batch_after_upload,
+            batch_id,
+            document_ids,
+            current_user.id
+    )
+
+
+    # STEP 5: Return response
     return {
-        "message": f"Uploaded {len(results)} of {len(files)} files successfully",
+        "message": "Files uploaded and batch analysis started",
+        "batch_id": batch_id,
         "uploaded": results,
         "errors": errors,
-        "total_files": len(files),
+        "total": len(files),
         "successful": len(results),
         "failed": len(errors)
     }

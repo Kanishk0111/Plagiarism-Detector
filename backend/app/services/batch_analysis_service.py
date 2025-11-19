@@ -30,6 +30,7 @@ class BatchAnalysisService:
     def __init__(self):
         self.preprocessor = TextPreprocessor()
     
+    
     def batch_compare_documents_to_corpus(
         self,
         db: Session,
@@ -353,3 +354,102 @@ class BatchAnalysisService:
                 for doc_id, result in sorted_results[:10]
             ]
         }
+    def compare_documents_pairwise(
+        self,
+        db: Session,
+        document_ids: List[int],
+        config: SimilarityConfig,
+        max_workers: int = 4,
+        progress_callback=None
+    ) -> Dict[int, Dict]:
+        """
+        Pairwise plagiarism detection among uploaded documents.
+        """
+
+        # Load documents
+        docs = []
+        for doc_id in document_ids:
+            doc = document_crud.get(db, doc_id)
+            if doc and doc.processed_text:
+                docs.append(doc)
+            else:
+                logger.warning(f"Document {doc_id} missing or not processed")
+
+        if len(docs) < 2:
+            logger.warning("Not enough documents for pairwise comparison")
+            return {}
+
+        # Preprocess texts
+        processed = {
+            doc.id: doc.processed_text or doc.raw_text
+            for doc in docs
+        }
+
+        # Total pairs
+        pairs = []
+        for i in range(len(docs)):
+            for j in range(i + 1, len(docs)):
+                pairs.append((docs[i], docs[j]))
+
+        total_pairs = len(pairs)
+        completed = 0
+
+        calculator = SimilarityCalculator(config)
+
+        # results structure
+        results = {
+            doc.id: {
+                "document_id": doc.id,
+                "document_title": doc.title or doc.original_filename,
+                "matches": [],
+                "overall_similarity": 0,
+                "average_similarity": 0,
+                "flagged_count": 0,
+                "is_plagiarized": False,
+            }
+            for doc in docs
+        }
+
+        # Compute similarities
+        for docA, docB in pairs:
+            textA = processed[docA.id]
+            textB = processed[docB.id]
+
+            score = calculator.compute_similarity(textA, textB)
+
+            # Update both directions
+            results[docA.id]["matches"].append({
+                "target_id": docB.id,
+                "target_title": docB.title,
+                "similarity_score": score
+            })
+            results[docB.id]["matches"].append({
+                "target_id": docA.id,
+                "target_title": docA.title,
+                "similarity_score": score
+            })
+
+            completed += 1
+
+            if progress_callback:
+                progress_callback(
+                    int((completed / total_pairs) * 100),
+                    docA.id,
+                    {}
+                )
+
+        # Finalize stats
+        for doc_id, result in results.items():
+            scores = [m["similarity_score"] for m in result["matches"]]
+
+            if scores:
+                result["overall_similarity"] = max(scores)
+                result["average_similarity"] = float(np.mean(scores))
+                result["flagged_count"] = sum(s >= config.threshold for s in scores)
+                result["is_plagiarized"] = result["overall_similarity"] >= config.threshold
+            else:
+                result["overall_similarity"] = 0
+                result["average_similarity"] = 0
+
+        return results
+

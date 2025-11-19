@@ -58,7 +58,8 @@ def run_batch_analysis_background(
     """Background task for batch analysis"""
     from app.database import SessionLocal
     db = SessionLocal()
-    
+    pairwise_results = batch_service.compare_documents_pairwise(document_ids)
+
     try:
         # Update status
         batch_status_store[batch_id] = {
@@ -74,9 +75,9 @@ def run_batch_analysis_background(
             batch_status_store[batch_id]['completed'] += 1
         
         # Run batch analysis
-        results = batch_service.batch_compare_documents_to_corpus(
+        results = batch_service.batch_compare_documents_pairwise(
             db=db,
-            source_document_ids=document_ids,
+            document_ids=document_ids,
             config=config,
             max_workers=max_workers,
             progress_callback=progress_callback
@@ -364,10 +365,10 @@ async def quick_batch_compare(
     - Immediate results (no background processing)
     - Summary statistics
     """
-    if len(document_ids) > 10:
+    if len(document_ids) > 70:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Quick batch limited to 10 documents. Use /batch/ for larger batches."
+            detail="Quick batch limited to 70 documents. Use /batch/ for larger batches."
         )
     
     # Create config
