@@ -1,9 +1,13 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import FeatureCard from "../components/common/FeatureCard";
+
 
 export default function Home() {
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem("access_token");
+  const navigate = useNavigate();
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 text-gray-800">
@@ -69,10 +73,12 @@ export default function Home() {
             desc="Our algorithm goes beyond keyword matching — it analyzes context, meaning, and sentence structure for accurate results."
             icon="🔍"
           />
+        
           <FeatureCard
             title="Batch Document Analysis"
             desc="Upload multiple documents simultaneously and compare them across large datasets with optimized performance."
             icon="📂"
+            onClick={() => navigate("/project-submissions")}  
           />
           <FeatureCard
             title="Instant Reports"
@@ -92,11 +98,12 @@ export default function Home() {
 }
 
 /* ===== FEATURE CARD COMPONENT ===== */
-function FeatureCard({ title, desc, icon }) {
+/*function FeatureCard({ title, desc, icon, onClick }) {
   return (
     <motion.div
       whileHover={{ scale: 1.05 }}
-      className="bg-white/80 backdrop-blur-md p-8 rounded-2xl shadow hover:shadow-lg transition duration-300 text-left border border-gray-100"
+      onClick={onClick}   // ← ADD THIS
+      className="bg-white/80 backdrop-blur-md p-8 rounded-2xl shadow hover:shadow-lg transition duration-300 text-left border border-gray-100 cursor-pointer"
     >
       <div className="text-4xl mb-4">{icon}</div>
       <h3 className="text-xl font-semibold mb-2 text-gray-800">{title}</h3>
@@ -104,3 +111,4 @@ function FeatureCard({ title, desc, icon }) {
     </motion.div>
   );
 }
+*/

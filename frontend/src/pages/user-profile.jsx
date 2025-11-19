@@ -42,7 +42,7 @@ export default function UserProfile() {
       try {
         const token = localStorage.getItem("access_token");
 
-        const res = await fetch("http://127.0.0.1:8000/api/v1/me", {
+        const res = await fetch("http://127.0.0.1:8000/api/v1/auth/me", {
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -164,28 +164,28 @@ export default function UserProfile() {
                   <p className="text-gray-500 text-sm flex items-center gap-2">
                     <User size={18} /> Full Name
                   </p>
-                  <p className="font-semibold">{user.full_name}</p>
+                  <p className="font-semibold">{user?.full_name}</p>
                 </div>
 
                 <div className="p-4 bg-white rounded-lg border">
                   <p className="text-gray-500 text-sm flex items-center gap-2">
                     <Mail size={18} /> Email
                   </p>
-                  <p className="font-semibold">{user.email}</p>
+                  <p className="font-semibold">{user?.email}</p>
                 </div>
 
                 <div className="p-4 bg-white rounded-lg border">
                   <p className="text-gray-500 text-sm flex items-center gap-2">
                     <User size={18} /> Username
                   </p>
-                  <p className="font-semibold">{user.username}</p>
+                  <p className="font-semibold">{user?.username}</p>
                 </div>
 
                 <div className="p-4 bg-white rounded-lg border">
                   <p className="text-gray-500 text-sm flex items-center gap-2">
                     <Building size={18} /> Organization
                   </p>
-                  <p className="font-semibold">{user.organization}</p>
+                  <p className="font-semibold">{user?.organization}</p>
                 </div>
               </div>
 

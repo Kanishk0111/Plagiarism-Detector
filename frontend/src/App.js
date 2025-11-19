@@ -25,6 +25,9 @@ import Login from "./pages/login.jsx";
 import Register from "./pages/register.jsx";
 import AnalysisList from "./pages/analysis-list.jsx";
 import UserProfile from "./pages/user-profile.jsx";
+import UploadProjectSubmissions from "./pages/UploadProjectSubmissions";
+import ProjectSubmissionStatus from "./pages/ProjectSubmissionStatus";
+
 
 const queryClient = new QueryClient();
 
@@ -75,7 +78,7 @@ function App() {
 
               {/** 🔥 UPDATED: use /analysis/:id so it matches analysis.jsx */}
               <Route
-                path="/analysis/:id"
+                path="/analysis/:analysisId"
                 element={
                   <ProtectedRoute>
                     <Analysis />
@@ -101,6 +104,22 @@ function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/project-submissions"
+                element={
+                  <ProtectedRoute>
+                    <UploadProjectSubmissions />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/project-submissions/:batchId"
+                element={
+                  <ProtectedRoute>
+                    <ProjectSubmissionStatus />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* 404 fallback */}
               <Route
@@ -116,6 +135,7 @@ function App() {
                   </div>
                 }
               />
+              
             </Routes>
           </main>
 

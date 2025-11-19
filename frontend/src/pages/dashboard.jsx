@@ -1,10 +1,11 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-
+import FeatureCard from "../components/common/FeatureCard";
+import { useNavigate } from "react-router-dom";
 export default function Dashboard() {
-  const token = localStorage.getItem("token");
-
+  const token = localStorage.getItem("access_token");
+  const navigate = useNavigate();
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 text-gray-800">
       {/* ===== HERO SECTION ===== */}
@@ -74,6 +75,7 @@ export default function Dashboard() {
             title="Batch Document Analysis"
             desc="Upload multiple documents simultaneously and compare them across large datasets with optimized performance."
             icon="📂"
+            onClick={() => navigate("/project-submissions")}
           />
           <FeatureCard
             title="Instant Reports"
@@ -92,7 +94,7 @@ export default function Dashboard() {
   );
 }
 
-/* ===== FEATURE CARD COMPONENT ===== */
+/* ===== FEATURE CARD COMPONENT ===== 
 function FeatureCard({ title, desc, icon }) {
   return (
     <motion.div
@@ -104,4 +106,4 @@ function FeatureCard({ title, desc, icon }) {
       <p className="text-gray-600 text-sm">{desc}</p>
     </motion.div>
   );
-}
+}*/
