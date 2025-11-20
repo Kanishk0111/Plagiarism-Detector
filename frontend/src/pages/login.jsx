@@ -42,10 +42,15 @@ export default function Login() {
       const { access_token, refresh_token, user } = response.data;
 
       // Save tokens
+      // Save tokens safely
       localStorage.setItem("access_token", access_token);
-      localStorage.setItem("refresh_token", refresh_token);
+      if (refresh_token) localStorage.setItem("refresh_token", refresh_token);
       localStorage.setItem("token_type", "Bearer");
-      localStorage.setItem("user", JSON.stringify(user));
+
+      // Only save user if backend returned it
+      if (user) {
+        localStorage.setItem("user", JSON.stringify(user));
+      }
 
       // Redirect to dashboard
       navigate("/dashboard");

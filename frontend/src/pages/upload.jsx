@@ -1,4 +1,3 @@
-// frontend/src/pages/upload.jsx
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { Upload, FileText, Layers, Loader2 } from "lucide-react";
@@ -74,7 +73,7 @@ export default function UploadPage() {
   };
 
   // -------------------------------------------------------------
-  // CREATE ANALYSIS FOR SINGLE DOC
+  // CREATE ANALYSIS FOR SINGLE DOC (document vs corpus)
   // -------------------------------------------------------------
   const createAnalysis = async (documentId) => {
     const token = localStorage.getItem("access_token");
@@ -113,29 +112,74 @@ export default function UploadPage() {
       }
     );
 
-    return res.data.uploaded.map((d) => d.document_id);
+    // backend returns { uploaded: [{ document_id, ... }], document_ids: [...] }
+    return res.data.document_ids ?? res.data.uploaded.map((d) => d.document_id);
   };
 
   // -------------------------------------------------------------
-  // CREATE MULTI-DOC COMPARISON
+  // START PAIRWISE BATCH ANALYSIS (NEW)
   // -------------------------------------------------------------
-  const createMultiAnalysis = async (docIds) => {
+  const startBatchAnalysis = async (documentIds) => {
     const token = localStorage.getItem("access_token");
 
     const res = await axios.post(
-      `${API_BASE_URL}/api/v1/analysis/`,
+      `${API_BASE_URL}/api/v1/batch`,
       {
-        source_document_id: docIds[0],
-        target_document_ids: docIds.slice(1),
-        use_corpus: false,
+        document_ids: documentIds,
         algorithm: "tfidf_cosine",
         threshold: 50,
+        ngram_size: 3,
+        max_workers: 4,
+        save_results: true,
       },
-      { headers: { Authorization: `Bearer ${token}` } }
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      }
     );
 
-    return res.data.id;
+    return res.data.batch_id;
   };
+
+  // -------------------------------------------------------------
+  // WAIT FOR BATCH COMPLETION (NEW)
+  // -------------------------------------------------------------
+  const waitForBatchCompletion = async (batchId, token) => {
+    return new Promise((resolve, reject) => {
+      let attempts = 0;
+
+      const interval = setInterval(async () => {
+        attempts++;
+
+        try {
+          const res = await axios.get(
+            `${API_BASE_URL}/api/v1/batch/${batchId}/status`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+
+          if (res.data.status === "completed") {
+            clearInterval(interval);
+            resolve();
+          }
+
+          if (res.data.status === "failed") {
+            clearInterval(interval);
+            reject("Batch analysis failed");
+          }
+
+          if (attempts > 60) {
+            clearInterval(interval);
+            reject("Batch timeout");
+          }
+        } catch (err) {
+          clearInterval(interval);
+          reject(err);
+        }
+      }, 2000);
+    });
+  };
+
+  // (Optional) Old createMultiAnalysis now unused – safe to delete if you want
+  // const createMultiAnalysis = async (docIds) => { ... }
 
   // -------------------------------------------------------------
   // UPLOAD HANDLER
@@ -170,10 +214,9 @@ export default function UploadPage() {
         }
 
         navigate(`/results/${analysisId}`);
-        //navigate(`/analysis/${analysisId}`);
       }
 
-      // ---------------- MULTIPLE UPLOAD ----------------
+      // ---------------- MULTIPLE UPLOAD (PAIRWISE) ----------------
       if (mode === "multiple") {
         if (files.length < 2) {
           toast.error("Upload at least 2 files.");
@@ -186,25 +229,29 @@ export default function UploadPage() {
         toast.dismiss();
         toast.loading("Processing all documents…");
 
+        // Wait for all docs to finish processing
         for (const id of docIds) {
           await waitForDocumentProcessing(id, token);
         }
 
         toast.dismiss();
-        toast.success("All documents processed! Starting comparison…");
+        toast.loading("All documents processed! Running pairwise analysis…");
 
-        const analysisId = await createMultiAnalysis(docIds);
-        if (!analysisId) {
-          toast.error("Analysis creation failed.");
-          return;
-        }
+        // Start pairwise batch analysis
+        const batchId = await startBatchAnalysis(docIds);
 
-        navigate(`/results/${analysisId}`);
-        //navigate(`/analysis/${analysisId}`);
+        // Wait until batch finishes
+        await waitForBatchCompletion(batchId, token);
+
+        toast.dismiss();
+        toast.success("Pairwise analysis complete!");
+
+        // TODO: change this route to whatever your batch results page is
+        navigate(`/batch/${batchId}`);
       }
     } catch (err) {
       toast.dismiss();
-      toast.error(err.response?.data?.detail || "Processing failed.");
+      toast.error(err?.response?.data?.detail || "Processing failed.");
       console.error("UPLOAD/ANALYSIS ERROR → ", err);
     } finally {
       setLoading(false);

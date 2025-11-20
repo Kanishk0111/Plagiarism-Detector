@@ -39,7 +39,7 @@ class BatchResultResponse(BaseModel):
     overall_similarity: float
     is_plagiarized: bool
     flagged_count: int
-    top_matches: List[dict]
+    matches: List[dict]
 
 
 # Background task storage (in production, use Redis or database)
@@ -58,7 +58,7 @@ def run_batch_analysis_background(
     """Background task for batch analysis"""
     from app.database import SessionLocal
     db = SessionLocal()
-    pairwise_results = batch_service.compare_documents_pairwise(document_ids)
+
 
     try:
         # Update status
@@ -75,7 +75,7 @@ def run_batch_analysis_background(
             batch_status_store[batch_id]['completed'] += 1
         
         # Run batch analysis
-        results = batch_service.batch_compare_documents_pairwise(
+        results = batch_service.compare_documents_pairwise(
             db=db,
             document_ids=document_ids,
             config=config,
@@ -88,8 +88,9 @@ def run_batch_analysis_background(
         
         # Save to database if requested
         analyses = []
+        analysis_ids = []
         if save_results:
-            analyses = batch_service.create_batch_analysis_records(
+            analyses, analysis_ids = batch_service.create_batch_analysis_records(
                 db=db,
                 user_id=user_id,
                 batch_results=results,
@@ -278,13 +279,14 @@ async def get_batch_results(
         }
         
         if include_details:
-            doc_result['top_matches'] = [
+            doc_result['matches'] = [
                 {
-                    'corpus_id': match['corpus_id'],
-                    'corpus_title': match['corpus_document'].title,
-                    'similarity_score': match['similarity_score']
+                    "document_id": match["target_id"],
+                    "document_title": match.get("target_title", "Unknown"),
+                    "similarity_score": match["similarity_score"]
                 }
-                for match in result['top_matches'][:5]  # Top 5 matches
+
+                for match in result.get('matches', [])[:5]
             ]
         
         formatted_results.append(doc_result)
@@ -375,11 +377,12 @@ async def quick_batch_compare(
     config = SimilarityConfig(algorithm=algorithm, threshold=threshold)
     
     # Run analysis
-    results = batch_service.batch_compare_documents_to_corpus(
+    results = batch_service.compare_documents_pairwise(
         db=db,
         source_document_ids=document_ids,
         config=config,
-        max_workers=2
+        max_workers=2,
+        save_results=True
     )
     
     # Generate report

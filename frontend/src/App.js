@@ -24,9 +24,8 @@ import Results from "./pages/results.jsx";
 import Login from "./pages/login.jsx";
 import Register from "./pages/register.jsx";
 import AnalysisList from "./pages/analysis-list.jsx";
+import BatchResults from "./pages/BatchResults.jsx";  
 import UserProfile from "./pages/user-profile.jsx";
-import UploadProjectSubmissions from "./pages/UploadProjectSubmissions";
-import ProjectSubmissionStatus from "./pages/ProjectSubmissionStatus";
 
 
 const queryClient = new QueryClient();
@@ -105,21 +104,14 @@ function App() {
                 }
               />
               <Route
-                path="/project-submissions"
+                path="/batch/:batchId"
                 element={
                   <ProtectedRoute>
-                    <UploadProjectSubmissions />
+                    <BatchResults />
                   </ProtectedRoute>
                 }
               />
-              <Route
-                path="/project-submissions/:batchId"
-                element={
-                  <ProtectedRoute>
-                    <ProjectSubmissionStatus />
-                  </ProtectedRoute>
-                }
-              />
+
 
               {/* 404 fallback */}
               <Route

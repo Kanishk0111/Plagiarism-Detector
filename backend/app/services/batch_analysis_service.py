@@ -8,7 +8,7 @@ import time
 
 from app.crud import document_crud, corpus_crud, analysis_crud, similarity_match_crud
 from app.models.analysis import Analysis, AnalysisType, AnalysisStatus
-from app.models.similarity_match import MatchType
+from app.models.similarity_match import MatchType, SimilarityMatch
 from app.services.similarity import SimilarityCalculator, SimilarityConfig
 from app.services.text_preprocessor import TextPreprocessor
 
@@ -98,11 +98,11 @@ class BatchAnalysisService:
             
             # Find top matches
             top_indices = np.argsort(doc_similarities)[::-1][:10]  # Top 10
-            top_matches = []
+            matches = []
             
             for corpus_idx in top_indices:
                 if doc_similarities[corpus_idx] >= config.threshold:
-                    top_matches.append({
+                    matches.append({
                         'corpus_document': corpus_docs[corpus_idx],
                         'similarity_score': float(doc_similarities[corpus_idx]),
                         'corpus_id': corpus_docs[corpus_idx].id
@@ -119,7 +119,7 @@ class BatchAnalysisService:
                 'max_similarity': float(np.max(doc_similarities)),
                 'min_similarity': float(np.min(all_scores)) if len(all_scores) > 0 else 0.0,
                 'flagged_count': int(np.sum(doc_similarities >= config.threshold)),
-                'top_matches': top_matches,
+                'matches': matches,
                 'is_plagiarized': float(np.max(doc_similarities)) >= config.threshold,
                 'total_comparisons': len(corpus_texts)
             }
@@ -182,9 +182,9 @@ class BatchAnalysisService:
                 )
                 
                 # Extract results
-                top_matches = []
+                matches = []
                 for corpus_idx, result in corpus_results:
-                    top_matches.append({
+                    matches.append({
                         'corpus_document': corpus_docs[corpus_idx],
                         'similarity_score': result.similarity_score,
                         'corpus_id': corpus_docs[corpus_idx].id
@@ -194,7 +194,7 @@ class BatchAnalysisService:
                     'document_id': doc.id,
                     'document_title': doc.title or doc.original_filename,
                     'overall_similarity': corpus_results[0][1].similarity_score if corpus_results else 0.0,
-                    'top_matches': top_matches,
+                    'matches': matches,
                     'is_plagiarized': corpus_results[0][1].is_plagiarized if corpus_results else False
                 }
                 
@@ -226,21 +226,13 @@ class BatchAnalysisService:
         user_id: int,
         batch_results: Dict[int, Dict],
         config: SimilarityConfig
-    ) -> List[Analysis]:
+    ):
         """
         Create analysis records for batch results
-        
-        Args:
-            db: Database session
-            user_id: User ID
-            batch_results: Results from batch analysis
-            config: Similarity configuration
-            
-        Returns:
-            list: Created analysis records
         """
         analyses = []
-        
+        analysis_ids = []
+
         for doc_id, result in batch_results.items():
             try:
                 # Create analysis record
@@ -252,40 +244,52 @@ class BatchAnalysisService:
                     algorithm=config.algorithm,
                     threshold=config.threshold
                 )
-                
-                # Update with results
-                analysis.overall_similarity_score = result['overall_similarity']
-                analysis.max_similarity_score = result.get('max_similarity', result['overall_similarity'])
-                analysis.avg_similarity_score = result.get('average_similarity', result['overall_similarity'])
-                analysis.min_similarity_score = result.get('min_similarity', 0.0)
-                analysis.total_comparisons = result.get('total_comparisons', 0)
-                analysis.flagged_documents = result.get('flagged_count', 0)
-                analysis.is_plagiarized = result['is_plagiarized']
+
+                # Update scores
+                analysis.overall_similarity_score = result["overall_similarity"]
+                analysis.avg_similarity_score = result.get("average_similarity", 0.0)
+                analysis.max_similarity_score = result["overall_similarity"]
+                analysis.min_similarity_score = result.get("min_similarity", 0.0)
+                analysis.flagged_documents = result.get("flagged_count", 0)
+                analysis.total_comparisons = len(result.get("matches", []))
+                analysis.is_plagiarized = result["is_plagiarized"]
                 analysis.calculate_risk_level()
-                
-                # Update status
+
+                # Create match records
+                for match in result.get("matches", []):
+                    try:
+                        match_record = SimilarityMatch(
+                            analysis_id=analysis.id,
+                            source_document_id=doc_id,
+                            compared_document_id=match.get("target_id"),
+                            similarity_score=match.get("similarity_score", 0),
+                            match_type=MatchType.PARTIAL,
+                            algorithm_used=config.algorithm,
+                            matched_segments=[],
+                            
+                        )
+
+                        db.add(match_record)
+                        db.flush()
+                        analysis_ids.append(match_record.id)
+
+                    except Exception as e:
+                        logger.error(f"Failed to create match record for doc {doc_id}: {e}")
+
+                # Finalize analysis
                 analysis_crud.update_status(db, analysis, AnalysisStatus.COMPLETED)
-                
-                # Create similarity matches
-                for match in result['top_matches']:
-                    similarity_match_crud.create_match(
-                        db=db,
-                        analysis_id=analysis.id,
-                        source_document_id=doc_id,
-                        similarity_score=match['similarity_score'],
-                        corpus_document_id=match['corpus_id'],
-                        match_type=MatchType.EXACT if match['similarity_score'] >= 90 else MatchType.PARAPHRASE
-                    )
-                
+
                 db.commit()
                 db.refresh(analysis)
                 analyses.append(analysis)
-                
+
             except Exception as e:
                 logger.error(f"Failed to create analysis for document {doc_id}: {e}")
                 db.rollback()
-        
-        return analyses
+
+        return analyses, analysis_ids
+
+
     
     def generate_batch_report(
         self,
@@ -354,6 +358,7 @@ class BatchAnalysisService:
                 for doc_id, result in sorted_results[:10]
             ]
         }
+
     def compare_documents_pairwise(
         self,
         db: Session,
@@ -363,7 +368,7 @@ class BatchAnalysisService:
         progress_callback=None
     ) -> Dict[int, Dict]:
         """
-        Pairwise plagiarism detection among uploaded documents.
+        Compare uploaded documents with each other (pairwise plagiarism detection)
         """
 
         # Load documents
@@ -373,19 +378,20 @@ class BatchAnalysisService:
             if doc and doc.processed_text:
                 docs.append(doc)
             else:
-                logger.warning(f"Document {doc_id} missing or not processed")
+                logger.warning(f"Document {doc_id} not found or not processed")
 
+        # Need at least 2 documents
         if len(docs) < 2:
             logger.warning("Not enough documents for pairwise comparison")
             return {}
 
-        # Preprocess texts
+        # Use processed_text, fallback to raw_text
         processed = {
-            doc.id: doc.processed_text or doc.raw_text
+            doc.id: (doc.processed_text or doc.raw_text)
             for doc in docs
         }
 
-        # Total pairs
+        # Build all unique pairs
         pairs = []
         for i in range(len(docs)):
             for j in range(i + 1, len(docs)):
@@ -393,29 +399,32 @@ class BatchAnalysisService:
 
         total_pairs = len(pairs)
         completed = 0
+        # Override TF-IDF settings for pairwise mode
+        config.min_doc_frequency = 1
+        config.max_doc_frequency = 1.0   # allow terms that appear in 100% of documents
 
         calculator = SimilarityCalculator(config)
 
-        # results structure
+        # Initialize results structure
         results = {
             doc.id: {
                 "document_id": doc.id,
                 "document_title": doc.title or doc.original_filename,
                 "matches": [],
-                "overall_similarity": 0,
-                "average_similarity": 0,
+                "overall_similarity": 0.0,
+                "average_similarity": 0.0,
                 "flagged_count": 0,
-                "is_plagiarized": False,
+                "is_plagiarized": False
             }
             for doc in docs
         }
 
-        # Compute similarities
+        # Compute similarity for each pair
         for docA, docB in pairs:
             textA = processed[docA.id]
             textB = processed[docB.id]
 
-            score = calculator.compute_similarity(textA, textB)
+            score = calculator.calculate_similarity(textA, textB).similarity_score
 
             # Update both directions
             results[docA.id]["matches"].append({
@@ -423,6 +432,7 @@ class BatchAnalysisService:
                 "target_title": docB.title,
                 "similarity_score": score
             })
+
             results[docB.id]["matches"].append({
                 "target_id": docA.id,
                 "target_title": docA.title,
@@ -430,7 +440,6 @@ class BatchAnalysisService:
             })
 
             completed += 1
-
             if progress_callback:
                 progress_callback(
                     int((completed / total_pairs) * 100),
@@ -438,18 +447,16 @@ class BatchAnalysisService:
                     {}
                 )
 
-        # Finalize stats
-        for doc_id, result in results.items():
-            scores = [m["similarity_score"] for m in result["matches"]]
+        # Final scoring
+        for doc_id, data in results.items():
+            scores = [m["similarity_score"] for m in data["matches"]]
 
-            if scores:
-                result["overall_similarity"] = max(scores)
-                result["average_similarity"] = float(np.mean(scores))
-                result["flagged_count"] = sum(s >= config.threshold for s in scores)
-                result["is_plagiarized"] = result["overall_similarity"] >= config.threshold
-            else:
-                result["overall_similarity"] = 0
-                result["average_similarity"] = 0
+            if not scores:
+                continue
+
+            data["overall_similarity"] = max(scores)
+            data["average_similarity"] = float(np.mean(scores))
+            data["flagged_count"] = sum(s >= config.threshold for s in scores)
+            data["is_plagiarized"] = data["overall_similarity"] >= config.threshold
 
         return results
-

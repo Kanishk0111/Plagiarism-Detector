@@ -146,7 +146,8 @@ class SimilarityCalculator:
 
         # 🔥 Fix #2: If vocabulary is empty, raise meaningful error
         if self.tfidf_vectorizer.num_features == 0:
-            raise ValueError("TF-IDF vocabulary is empty. Input text has no valid tokens.")
+            logger.warning("Empty TF-IDF vocabulary — falling back to n-gram similarity.")
+            return self._calculate_ngram_similarity(source_text, target_text)
 
         # Vectorize texts
         vectors = self.tfidf_vectorizer.transform([source_text, target_text])
