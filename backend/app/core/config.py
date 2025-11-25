@@ -37,6 +37,8 @@ class Settings(BaseSettings):
         "http://localhost:3000",       # Local React app
         "http://127.0.0.1:3000",       # Alternate local dev
         "http://localhost:8000",       # Local FastAPI testing
+        "http://localhost:3001",      # ← ADD THIS
+        "http://127.0.0.1:3001",
         # Add production domain when deployed, e.g.:
         # "https://yourfrontenddomain.com",
     ]

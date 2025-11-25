@@ -206,19 +206,15 @@ async def upload_document(
 
 @router.post("/upload-multiple", status_code=status.HTTP_201_CREATED)
 async def upload_multiple_documents(
+    background_tasks: BackgroundTasks,
     files: List[UploadFile] = File(...),
-    background_tasks: BackgroundTasks = None,
     current_user = Depends(get_current_active_user),
     db: Session = Depends(get_db)
 ):
-    """
-    Upload multiple documents.
-    FRONTEND will trigger batch analysis later.
-    """
 
     if len(files) > 70:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=400,
             detail="Maximum 70 files can be uploaded at once"
         )
 
@@ -228,15 +224,12 @@ async def upload_multiple_documents(
 
     for file in files:
         try:
-            # Save file
             file_path, secure_filename, file_hash, file_size = file_handler.save_upload(
-                file.file,
-                file.filename
+                file.file, file.filename
             )
 
             file_ext = os.path.splitext(file.filename)[1][1:].lower()
 
-            # Create DB record
             document = document_crud.create_document(
                 db=db,
                 user_id=current_user.id,
@@ -254,13 +247,12 @@ async def upload_multiple_documents(
 
             document_ids.append(document.id)
 
-            # Background processing only
-            if background_tasks:
-                background_tasks.add_task(
-                    process_document_background,
-                    document.id,
-                    file_path
-                )
+            # ALWAYS RUN IN BACKGROUND
+            background_tasks.add_task(
+                process_document_background,
+                document.id,
+                file_path
+            )
 
             results.append({
                 "filename": file.filename,
@@ -280,6 +272,7 @@ async def upload_multiple_documents(
         "successful": len(results),
         "failed": len(errors)
     }
+
 
 
 @router.get("/")

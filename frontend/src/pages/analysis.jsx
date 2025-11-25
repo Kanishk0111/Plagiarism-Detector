@@ -1,5 +1,3 @@
-// frontend/src/pages/analysis.jsx
-
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
@@ -7,14 +5,14 @@ import API_BASE_URL from "../config";
 import { Loader2 } from "lucide-react";
 
 export default function Analysis() {
-  const { analysisId } = useParams();   // ✅ THE FIX
+  const { batchId } = useParams();  // << route param is batchId
   const [loading, setLoading] = useState(true);
   const [analysis, setAnalysis] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (!analysisId) {
-      setError("Invalid analysis ID");
+    if (!batchId) {
+      setError("Invalid batch ID");
       setLoading(false);
       return;
     }
@@ -22,7 +20,7 @@ export default function Analysis() {
     const token = localStorage.getItem("access_token");
 
     axios
-      .get(`${API_BASE_URL}/api/v1/analysis/${analysisId}`, {
+      .get(`${API_BASE_URL}/api/v1/analysis/${batchId}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       .then((res) => {
@@ -32,7 +30,7 @@ export default function Analysis() {
         setError(err.response?.data?.detail || "Failed to fetch analysis");
       })
       .finally(() => setLoading(false));
-  }, [analysisId]);
+  }, [batchId]);
 
   // LOADING UI
   if (loading) {
@@ -60,9 +58,13 @@ export default function Analysis() {
   return (
     <div className="p-10">
       <h1 className="text-3xl font-bold text-blue-700 mb-4">
-        Analysis #{analysisId}
+        Batch #{analysis.batch_id}
       </h1>
-
+      {analysis.skipped_documents && analysis.skipped_documents.length > 0 && (
+        <div className="bg-yellow-100 text-yellow-800 p-4 rounded mb-4">
+          ⚠️ {analysis.skipped_documents.length} documents skipped (no extractable text)
+        </div>
+      )}
       <pre className="bg-gray-100 p-4 rounded-lg text-sm">
         {JSON.stringify(analysis, null, 2)}
       </pre>

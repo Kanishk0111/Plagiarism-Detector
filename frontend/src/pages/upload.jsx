@@ -1,99 +1,18 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { Upload, FileText, Layers, Loader2 } from "lucide-react";
+import { Upload, Layers, Loader2 } from "lucide-react";
 import axios from "axios";
 import API_BASE_URL from "../config";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 
 export default function UploadPage() {
-  const [mode, setMode] = useState("single");
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   // -------------------------------------------------------------
-  // WAIT UNTIL DOCUMENT STATUS = "completed"
-  // -------------------------------------------------------------
-  const waitForDocumentProcessing = async (documentId, token) => {
-    return new Promise((resolve, reject) => {
-      let attempts = 0;
-
-      const interval = setInterval(async () => {
-        attempts++;
-
-        try {
-          const res = await axios.get(
-            `${API_BASE_URL}/api/v1/documents/${documentId}`,
-            { headers: { Authorization: `Bearer ${token}` } }
-          );
-
-          if (res.data.status === "completed") {
-            clearInterval(interval);
-            resolve();
-          }
-
-          if (res.data.status === "failed") {
-            clearInterval(interval);
-            reject("Document processing failed");
-          }
-
-          if (attempts > 40) {
-            clearInterval(interval);
-            reject("Processing timeout");
-          }
-        } catch (err) {
-          clearInterval(interval);
-          reject(err);
-        }
-      }, 2000);
-    });
-  };
-
-  // -------------------------------------------------------------
-  // UPLOAD SINGLE DOCUMENT
-  // -------------------------------------------------------------
-  const uploadSingle = async (file) => {
-    const token = localStorage.getItem("access_token");
-    const form = new FormData();
-    form.append("file", file);
-
-    const res = await axios.post(
-      `${API_BASE_URL}/api/v1/documents/upload`,
-      form,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "multipart/form-data",
-        },
-      }
-    );
-
-    return res.data.document.id;
-  };
-
-  // -------------------------------------------------------------
-  // CREATE ANALYSIS FOR SINGLE DOC (document vs corpus)
-  // -------------------------------------------------------------
-  const createAnalysis = async (documentId) => {
-    const token = localStorage.getItem("access_token");
-
-    const res = await axios.post(
-      `${API_BASE_URL}/api/v1/analysis/`,
-      {
-        source_document_id: documentId,
-        use_corpus: true,
-        algorithm: "tfidf_cosine",
-        threshold: 50,
-      },
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-
-    return res.data.id;
-  };
-
-  // -------------------------------------------------------------
-  // UPLOAD MULTIPLE DOCS
+  // UPLOAD MULTIPLE DOCUMENTS
   // -------------------------------------------------------------
   const uploadMultiple = async (files) => {
     const token = localStorage.getItem("access_token");
@@ -112,12 +31,50 @@ export default function UploadPage() {
       }
     );
 
-    // backend returns { uploaded: [{ document_id, ... }], document_ids: [...] }
-    return res.data.document_ids ?? res.data.uploaded.map((d) => d.document_id);
+    return (
+      res.data.document_ids ??
+      (res.data.uploaded || []).map((d) => d.document_id)
+    );
   };
 
   // -------------------------------------------------------------
-  // START PAIRWISE BATCH ANALYSIS (NEW)
+  // WAIT UNTIL ALL DOCUMENTS FINISH PROCESSING
+  // -------------------------------------------------------------
+  const waitUntilAllProcessed = async (documentIds) => {
+    const token = localStorage.getItem("access_token");
+
+    while (true) {
+      await new Promise((resolve) => setTimeout(resolve, 2000)); // wait 2 sec
+
+      const statuses = await Promise.all(
+        documentIds.map(async (id) => {
+          try {
+            const res = await axios.get(
+              `${API_BASE_URL}/api/v1/documents/${id}`,
+              { headers: { Authorization: `Bearer ${token}` } }
+            );
+            return res.data.status;
+          } catch {
+            return "failed";
+          }
+        })
+      );
+
+      console.log("Document statuses:", statuses);
+
+      // Still processing?
+      const stillProcessing = statuses.some(
+        (s) => s === "pending" || s === "processing"
+      );
+
+      if (!stillProcessing) {
+        return;
+      }
+    }
+  };
+
+  // -------------------------------------------------------------
+  // START BATCH ANALYSIS
   // -------------------------------------------------------------
   const startBatchAnalysis = async (documentIds) => {
     const token = localStorage.getItem("access_token");
@@ -141,118 +98,71 @@ export default function UploadPage() {
   };
 
   // -------------------------------------------------------------
-  // WAIT FOR BATCH COMPLETION (NEW)
+  // WAIT FOR BATCH COMPLETION
   // -------------------------------------------------------------
-  const waitForBatchCompletion = async (batchId, token) => {
-    return new Promise((resolve, reject) => {
-      let attempts = 0;
+  const waitForBatchCompletion = async (batchId) => {
+    const token = localStorage.getItem("access_token");
 
-      const interval = setInterval(async () => {
-        attempts++;
+    while (true) {
+      await new Promise((r) => setTimeout(r, 1500));
 
-        try {
-          const res = await axios.get(
-            `${API_BASE_URL}/api/v1/batch/${batchId}/status`,
-            { headers: { Authorization: `Bearer ${token}` } }
-          );
+      const res = await axios.get(
+        `${API_BASE_URL}/api/v1/batch/${batchId}/status`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
 
-          if (res.data.status === "completed") {
-            clearInterval(interval);
-            resolve();
-          }
+      console.log("Batch status:", res.data.status);
 
-          if (res.data.status === "failed") {
-            clearInterval(interval);
-            reject("Batch analysis failed");
-          }
-
-          if (attempts > 60) {
-            clearInterval(interval);
-            reject("Batch timeout");
-          }
-        } catch (err) {
-          clearInterval(interval);
-          reject(err);
-        }
-      }, 2000);
-    });
+      if (res.data.status === "completed") return;
+      if (res.data.status === "failed")
+        throw new Error("Batch analysis failed");
+    }
   };
 
-  // (Optional) Old createMultiAnalysis now unused – safe to delete if you want
-  // const createMultiAnalysis = async (docIds) => { ... }
-
   // -------------------------------------------------------------
-  // UPLOAD HANDLER
+  // MAIN UPLOAD HANDLER
   // -------------------------------------------------------------
   const handleUpload = async () => {
-    if (files.length === 0) {
-      toast.error("Choose a file first.");
+    if (files.length < 2) {
+      toast.error("Upload at least 2 files!");
       return;
     }
 
     try {
       setLoading(true);
-      const token = localStorage.getItem("access_token");
 
-      // ---------------- SINGLE UPLOAD ----------------
-      if (mode === "single") {
-        toast.loading("Uploading file…");
-        const docId = await uploadSingle(files[0]);
+      toast.loading("Uploading files…");
+      const docIds = await uploadMultiple(files);
 
-        toast.dismiss();
-        toast.loading("Processing document…");
+      toast.dismiss();
+      toast.loading("Processing documents…");
 
-        await waitForDocumentProcessing(docId, token);
+      // Wait for ALL docs to finish processing
+      await waitUntilAllProcessed(docIds);
 
-        toast.dismiss();
-        toast.success("Document processed! Starting analysis…");
+      toast.dismiss();
+      toast.loading("Starting batch analysis…");
 
-        const analysisId = await createAnalysis(docId);
-        if (!analysisId) {
-          toast.error("Analysis creation failed.");
-          return;
-        }
+      const batchId = await startBatchAnalysis(docIds);
 
-        navigate(`/results/${analysisId}`);
-      }
+      toast.dismiss();
+      toast.loading("Running batch analysis…");
 
-      // ---------------- MULTIPLE UPLOAD (PAIRWISE) ----------------
-      if (mode === "multiple") {
-        if (files.length < 2) {
-          toast.error("Upload at least 2 files.");
-          return;
-        }
+      await waitForBatchCompletion(batchId);
 
-        toast.loading("Uploading files…");
-        const docIds = await uploadMultiple(files);
+      toast.dismiss();
+      toast.success("Batch analysis complete!");
 
-        toast.dismiss();
-        toast.loading("Processing all documents…");
-
-        // Wait for all docs to finish processing
-        for (const id of docIds) {
-          await waitForDocumentProcessing(id, token);
-        }
-
-        toast.dismiss();
-        toast.loading("All documents processed! Running pairwise analysis…");
-
-        // Start pairwise batch analysis
-        const batchId = await startBatchAnalysis(docIds);
-
-        // Wait until batch finishes
-        await waitForBatchCompletion(batchId, token);
-
-        toast.dismiss();
-        toast.success("Pairwise analysis complete!");
-
-        // TODO: change this route to whatever your batch results page is
-        navigate(`/batch/${batchId}`);
-      }
+      navigate(`/batch/${batchId}`);
     } catch (err) {
       toast.dismiss();
-      toast.error(err?.response?.data?.detail || "Processing failed.");
-      console.error("UPLOAD/ANALYSIS ERROR → ", err);
+      console.error(err);
+
+      toast.error(
+        err?.response?.data?.detail ||
+          err?.message ||
+          "Upload/Batch failed"
+      );
     } finally {
       setLoading(false);
     }
@@ -273,60 +183,25 @@ export default function UploadPage() {
           Upload <span className="text-blue-600">Documents</span>
         </h1>
         <p className="text-center text-gray-500 mb-8">
-          Upload single or multiple documents for plagiarism detection.
+          Upload multiple documents for pairwise batch comparison.
         </p>
-
-        {/* MODE SWITCH */}
-        <div className="flex justify-center gap-4 mb-8">
-          <button
-            className={`px-6 py-2 rounded-md ${
-              mode === "single"
-                ? "bg-blue-600 text-white"
-                : "bg-gray-200 text-gray-600"
-            }`}
-            onClick={() => {
-              setMode("single");
-              setFiles([]);
-            }}
-          >
-            Single Upload
-          </button>
-
-          <button
-            className={`px-6 py-2 rounded-md ${
-              mode === "multiple"
-                ? "bg-blue-600 text-white"
-                : "bg-gray-200 text-gray-600"
-            }`}
-            onClick={() => {
-              setMode("multiple");
-              setFiles([]);
-            }}
-          >
-            Multiple Upload
-          </button>
-        </div>
 
         {/* UPLOAD BOX */}
         <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-gray-50">
-          {mode === "single" ? (
-            <FileText size={42} className="text-blue-500 mx-auto mb-3" />
-          ) : (
-            <Layers size={42} className="text-blue-500 mx-auto mb-3" />
-          )}
+          <Layers size={42} className="text-blue-500 mx-auto mb-3" />
 
           <label
             htmlFor="file-input"
             className="cursor-pointer px-6 py-2 bg-blue-100 text-blue-700 rounded-lg inline-flex items-center"
           >
             <Upload size={18} className="mr-2" />
-            {mode === "single" ? "Choose File" : "Choose Files"}
+            Choose Files
           </label>
 
           <input
             id="file-input"
             type="file"
-            multiple={mode === "multiple"}
+            multiple
             accept=".pdf,.txt,.doc,.docx,.rtf"
             className="hidden"
             onChange={(e) => setFiles(Array.from(e.target.files))}
@@ -346,7 +221,6 @@ export default function UploadPage() {
           )}
         </div>
 
-        {/* SUBMIT BUTTON */}
         <div className="text-center mt-8">
           <button
             disabled={loading}
@@ -357,12 +231,13 @@ export default function UploadPage() {
           >
             {loading ? (
               <>
-                <Loader2 className="animate-spin mr-2" size={18} /> Processing…
+                <Loader2 className="animate-spin mr-2" size={18} />
+                Processing…
               </>
             ) : (
               <>
                 <Upload size={18} className="mr-2" />
-                {mode === "single" ? "Start Analysis" : "Upload & Compare"}
+                Upload & Compare
               </>
             )}
           </button>

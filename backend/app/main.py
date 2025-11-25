@@ -1,7 +1,8 @@
 import time
 import logging
 from contextlib import asynccontextmanager
-
+from starlette.responses import Response
+import app.models
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -55,7 +56,18 @@ app = FastAPI(
     swagger_ui_parameters={"persistAuthorization": True}
 )
 
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 # ======================================================
 # FIXED CUSTOM OPENAPI (Swagger login works!)
 # ======================================================
@@ -95,38 +107,37 @@ app.openapi = custom_openapi
 # ======================================================
 # MIDDLEWARE
 # ======================================================
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-if settings.ENVIRONMENT == "production":
-    app.add_middleware(
-        TrustedHostMiddleware,
-        allowed_hosts=settings.ALLOWED_HOSTS
-    )
+#if settings.ENVIRONMENT == "production":
+ #   app.add_middleware(
+  #      TrustedHostMiddleware,
+   #     allowed_hosts=settings.ALLOWED_HOSTS
+   # )
 
 
 # ======================================================
 # LOGGING MIDDLEWARE
 # ======================================================
-@app.middleware("http")
-async def log_requests(request: Request, call_next):
-    start = time.time()
-    logger.info(f"➡️ {request.method} {request.url.path}")
+#@app.middleware("http")
+#async def log_requests(request: Request, call_next):
+    # ⭐ Fix: Allow OPTIONS without further processing
+#    if request.method == "OPTIONS":
+#        return Response(status_code=200)
 
-    response = await call_next(request)
+#    start = time.time()
+#    logger.info(f" {request.method} {request.url.path}")
+#
+#    response = await call_next(request)
+#
+#    process_time = time.time() - start
+#    logger.info(f" {response.status_code} ({process_time:.4f}s)")
+#    response.headers["X-Process-Time"] = str(process_time)
 
-    process_time = time.time() - start
-    logger.info(f"⬅️ {response.status_code} ({process_time:.4f}s)")
-    response.headers["X-Process-Time"] = str(process_time)
+#    return response
 
-    return response
 
 
 # ======================================================

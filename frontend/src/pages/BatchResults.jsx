@@ -18,27 +18,31 @@ export default function BatchResults() {
   // FETCH RESULTS
   // -------------------------------------------------------------
   const fetchResults = async () => {
-    try {
-      const token = localStorage.getItem("access_token");
-
-      const res = await axios.get(
-        `${API_BASE_URL}/api/v1/batch/${batchId}/results`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-
-      setResults(res.data.results);
-      setSummary(res.data.summary);
-
-    } catch (err) {
-      setError(
-        err.response?.data?.detail || "Failed to load batch results."
-      );
-    } finally {
-      setLoading(false);
+  try {
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+        setError("Authentication expired. Please login again.");
+        return;
     }
-  };
+
+    const res = await axios.get(
+      `${API_BASE_URL}/api/v1/batch/${batchId}/results`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+
+    // Convert backend dict -> array
+    const resultArray = Object.values(res.data.results || {});
+
+    setResults(resultArray);
+    setSummary(res.data.summary);
+
+  } catch (err) {
+    setError(err.response?.data?.detail || "Failed to load batch results.");
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   useEffect(() => {
     fetchResults();

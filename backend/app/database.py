@@ -3,7 +3,7 @@ from sqlalchemy.orm import sessionmaker, Session
 from typing import Generator
 import os
 from app.models.base import Base
-from app.models.base import Base
+
 
 # Database URL from environment variable
 DATABASE_URL = os.getenv(
@@ -36,14 +36,15 @@ def get_db() -> Generator[Session, None, None]:
 
 def init_db():
     """Initialize database - create all tables"""
-    
+    import app.models  # Ensure all models are imported
     Base.metadata.create_all(bind=engine)
     print("Database tables created successfully!")
 
 def drop_db():
     """Drop all database tables - USE WITH CAUTION"""
-    from app.models.base import Base
+
     import app.models
-    from app.models.base import Base
+
     Base.metadata.drop_all(bind=engine)
     print("Database tables dropped!")
+

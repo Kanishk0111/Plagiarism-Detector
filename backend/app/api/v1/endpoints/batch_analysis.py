@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -8,6 +9,7 @@ from app.database import get_db
 from app.services.batch_analysis_service import BatchAnalysisService
 from app.services.similarity import SimilarityConfig
 from app.api.dependencies import get_current_active_user
+from app.crud.batch_analysis import batch_analysis_crud
 
 router = APIRouter()
 batch_service = BatchAnalysisService()
@@ -30,6 +32,7 @@ class BatchAnalysisResponse(BaseModel):
     total_documents: int
     status: str
     message: str
+    skipped_documents: List[str] = []
 
 
 class BatchResultResponse(BaseModel):
@@ -82,7 +85,15 @@ def run_batch_analysis_background(
             max_workers=max_workers,
             progress_callback=progress_callback
         )
-        
+        # ⬇️ SAVE PAIRWISE RESULTS INTO DATABASE ⬇️
+        for doc_id, result in results.items():
+            batch_analysis_crud.save_result(
+                db=db,
+                batch_id=batch_id,
+                document_id=doc_id,
+                result_json=result
+            )
+
         # Generate report
         report = batch_service.generate_batch_report(results)
         
@@ -152,30 +163,48 @@ async def create_batch_analysis(
     ```
     """
     # Validate documents exist and belong to user
+    valid_ids = []
+    skipped = []
     from app.crud import document_crud
     
     for doc_id in request.document_ids:
         doc = document_crud.get(db, doc_id)
         if not doc:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Document {doc_id} not found"
-            )
-        if doc.user_id != current_user.id and not current_user.is_admin:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Not authorized to analyze document {doc_id}"
-            )
-        if doc.status.value != "completed":
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Document {doc_id} must be processed before analysis"
-            )
+            skipped.append(f"{doc_id} (not found)")
+            continue
+
+        if doc.status == "failed":
+            skipped.append(f"{doc_id} (failed to parse - image PDF)")
+            continue
+
+        if doc.status != "completed":
+            skipped.append(f"{doc_id} (still processing)")
+            continue
+
+        valid_ids.append(doc_id)
+
+    # Replace original document list
+    request.document_ids = valid_ids
+
+    if len(valid_ids) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"No usable documents. Skipped: {skipped}"
+        )
+
     
     # Generate batch ID
     import uuid
     batch_id = str(uuid.uuid4())
-    
+    # ⬇️ SAVE BATCH RECORD IN DATABASE HERE ⬇️
+    batch = batch_analysis_crud.create_batch(
+        db=db,
+        user_id=current_user.id,
+        batch_id=batch_id,
+        document_ids=request.document_ids,
+        #status="pending",
+    )
+
     # Initialize status
     batch_status_store[batch_id] = {
         'status': 'pending',
@@ -206,6 +235,8 @@ async def create_batch_analysis(
         batch_id=batch_id,
         total_documents=len(request.document_ids),
         status="pending",
+        skipped_documents=skipped,
+
         message="Batch analysis started. Use batch_id to check progress."
     )
 
@@ -213,6 +244,7 @@ async def create_batch_analysis(
 @router.get("/{batch_id}/status")
 async def get_batch_status(
     batch_id: str,
+    db: Session = Depends(get_db),
     current_user = Depends(get_current_active_user)
 ):
     """
@@ -245,6 +277,7 @@ async def get_batch_status(
 async def get_batch_results(
     batch_id: str,
     include_details: bool = True,
+    db: Session = Depends(get_db),
     current_user = Depends(get_current_active_user)
 ):
     """
@@ -400,3 +433,39 @@ async def quick_batch_compare(
         ],
         "summary": report
     }
+@router.get("/history")
+async def get_batch_history(
+    current_user=Depends(get_current_active_user),
+    db: Session = Depends(get_db)
+):
+    """Return list of all user batch runs."""
+
+    batches = batch_analysis_crud.get_by_user(db, current_user.id)
+
+    return {
+        "batches": [
+            {
+                "batch_id": b["batch_id"],
+                "status": b["status"],
+                "total_documents": len(b["document_ids"]),
+                "created_at": b["created_at"],
+            }
+            for b in batches
+        ]
+    }
+@router.get("/list")
+def list_batches(
+    current_user = Depends(get_current_active_user),
+    db: Session = Depends(get_db)
+):
+    batches = batch_analysis_crud.get_by_user(db, current_user.id)
+
+    return [
+        {
+            "batch_id": b.batch_id,
+            "created_at": b.created_at,
+            "status": b.status,
+            "total_documents": b.total_documents,
+        }
+        for b in batches
+    ]

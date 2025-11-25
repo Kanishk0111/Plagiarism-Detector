@@ -111,6 +111,7 @@ function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route path="/batch/:batchId" element={<BatchResults />} />
 
 
               {/* 404 fallback */}

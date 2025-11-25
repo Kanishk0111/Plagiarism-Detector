@@ -82,5 +82,25 @@ class CRUDAnalysis(CRUDBase[Analysis, dict, dict]):
         db.commit()
         db.refresh(analysis)
         return analysis
+    def get_user_batches(self, db: Session, user_id: int):
+        """Return unique batch runs for this user based on analysis_name="BATCH:<id>" convention"""
+        batch_analyses = db.query(Analysis).filter(
+            Analysis.user_id == user_id,
+            Analysis.analysis_name.like("BATCH:%")
+        ).all()
+
+        batches = {}
+        for a in batch_analyses:
+            batch_id = a.analysis_name.replace("BATCH:", "")
+            if batch_id not in batches:
+                batches[batch_id] = {
+                    "batch_id": batch_id,
+                    "status": a.status.value,
+                    "created_at": a.created_at,
+                    "document_ids": []
+                }
+            batches[batch_id]["document_ids"].append(a.source_document_id)
+
+        return list(batches.values())
 
 analysis_crud = CRUDAnalysis(Analysis)
